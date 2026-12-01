@@ -59,6 +59,8 @@ bool gamelib_load(const char *game_dir, char *why, size_t why_size);
 const GameLibTables *gamelib_tables(void);
 // True when a library usable with this build is in one of those places (without loading it).
 bool gamelib_present(const char *game_dir);
+// GAMELIB_ID: what the game code has to be built with (a library with another id is rebuilt, never loaded).
+const char *gamelib_id(void);
 
 #ifdef __cplusplus
 }

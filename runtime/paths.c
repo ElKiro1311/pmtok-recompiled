@@ -117,8 +117,9 @@ void rt_paths_init(void) {
     }
 #endif
     char root[1024];
-    const char *env = getenv("EOWRECOMP_DATA_ROOT");
+    const char *env = getenv("RECOMPLAUNCHER_DATA");  // rule 0: set by RecompLauncher, {data} for this installation
     if (env && *env) snprintf(root, sizeof root, "%s", env);
+    else if ((env = getenv("EOWRECOMP_DATA_ROOT")) && *env) snprintf(root, sizeof root, "%s", env);
     else if (is_dir("extracted")) snprintf(root, sizeof root, "%s", g_start), g_dev = true;  // dev / portable: as before
     else {
 #ifdef _WIN32
@@ -174,7 +175,8 @@ bool rt_resource(const char *name, const char *dev_rel, char *out, size_t n) {
 // ---- game files
 // What the setup (runtime/ui/launcher.mm) creates in extracted/: the copy of the files the player picked, the data
 // image built from romfs/ and the game code built from exefs/ (the last two are rebuilt, never read after a delete).
-static const char *const GAME_FILES[] = {"exefs", "romfs", "romfs.bin", GAMELIB_NAME, GAMELIB_NAME ".id", ".gamebuild", ".DS_Store"};
+static const char *const GAME_FILES[] = {"exefs", "romfs", "romfs.bin", GAMELIB_NAME, GAMELIB_NAME ".id", ".gamebuild",
+                                          ".prepare", ".DS_Store"};
 
 // game_dir must be <data root>/extracted, a real folder (a dev worktree's symlinked extracted/ is refused)
 static bool game_dir_ok(const char *game_dir) {

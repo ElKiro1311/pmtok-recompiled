@@ -212,6 +212,8 @@ static std::string g_job;           // current setup step / result for the statu
 static std::string g_job_hint;      // a failure: what to do about it (shown under it)
 static bool g_busy, g_job_failed;
 static bool g_confirm_delete;       // game-files page: "Delete the game files?" shown
+static void prepare_job(const char *text);  // windowless setup (--prepare): its progress lines, defined below
+static void prepare_tick(void);
 
 static void set_job(const std::string &s, bool failed = false, const std::string &hint = "") {
     pthread_mutex_lock(&g_lock);
@@ -219,6 +221,7 @@ static void set_job(const std::string &s, bool failed = false, const std::string
     g_job_failed = failed;
     g_job_hint = hint;
     pthread_mutex_unlock(&g_lock);
+    if (!failed) prepare_job(s.c_str());  // (--prepare: the same step, on stdout)
 }
 
 // Setup failures: a short headline and what to do next (also EOWRECOMP_LAUNCHER_SHOT=<f>:fail<1-5>, screenshots)
@@ -282,7 +285,7 @@ static std::atomic<unsigned long long> g_done, g_total;
 static unsigned long long g_phase_base;
 static std::atomic<float> g_build_frac{-1};  // -1: not building
 static bool g_copy_skipped;                  // (only the game code to build: the bar is all of that)
-static void setup_progress(uint64_t done, uint64_t) { g_done = g_phase_base + done; }
+static void setup_progress(uint64_t done, uint64_t) { g_done = g_phase_base + done; prepare_tick(); }
 static void build_progress(double f, const char *step) {
     g_build_frac = (float)f;
 #ifdef __ANDROID__
@@ -293,6 +296,7 @@ static void build_progress(double f, const char *step) {
 #endif
     static const char *last;
     if (step != last) last = step, set_job(step);
+    prepare_tick();
 }
 static float extract_progress(void) {
     unsigned long long t = g_total, d = g_done;
@@ -300,7 +304,43 @@ static float extract_progress(void) {
     return f < 0 ? 0 : f > 0.99f ? 0.99f : f;
 }
 
+// ------------------------------------------------------------------ windowless setup (--prepare)
+// RecompLauncher runs a setup step with no window, an empty stdin and its stdout on a pipe: the same work as the start
+// screen's button, reported as "progress <0..1> <text>" lines, which the launcher shows under the step. The number
+// never goes back (the launcher draws a bar with it) and a line comes at least every few minutes, the build's own
+// callbacks several times a second.
+static bool g_headless;
+static double g_headless_shown;
+static uint64_t g_headless_at;
+static std::string g_headless_text;
+
+static void prepare_line(double f, const char *text) {
+    if (!g_headless || !text || !*text) return;
+    bool finished = f >= 1.0;
+    if (!finished && f > 0.99) f = 0.99;
+    if (!finished && f < g_headless_shown) f = g_headless_shown;
+    g_headless_shown = finished ? 1.0 : f;
+    if (finished) fprintf(stdout, "progress 1 %s\n", text);  // ("progress 1 Done": the end, as the Launcher reads it)
+    else fprintf(stdout, "progress %.2f %s\n", f, text);
+    fflush(stdout);
+    g_headless_at = plat_now_ns();
+}
+
+static void prepare_job(const char *text) {  // a new step: now, not on the next tick
+    if (!g_headless) return;
+    g_headless_text = text ? text : "";
+    prepare_line(extract_progress(), g_headless_text.c_str());
+}
+
+static void prepare_tick(void) {  // the same step again, with how far it is (at most every 2 s)
+    if (!g_headless || g_headless_text.empty()) return;
+    uint64_t now = plat_now_ns();
+    if (g_headless_at && now - g_headless_at < 2000000000ull) return;
+    prepare_line(extract_progress(), g_headless_text.c_str());
+}
+
 // Builds the game code from the copied files (a few minutes); false = failed (the job line says so)
+static std::string g_build_why;  // (--prepare: what gamebuild.c said, for its last line)
 static bool build_game_code(void) {
 #ifdef __ANDROID__
     // The APK builds it on the phone (android/app/build.gradle onDeviceBuild), inside a foreground service so it goes
@@ -309,6 +349,7 @@ static bool build_game_code(void) {
     if (!gamebuild_available()) {
         set_job("The game code isn't in this app", true, "Build the APK with the builder on a computer: "
                 "tools/android/build_game.sh <game folder> --apk (docs/BUILD-android.md).");
+        g_build_why = "the game code builder is missing from this app";
         return false;
     }
 #endif
@@ -325,9 +366,157 @@ static bool build_game_code(void) {
 #endif
     if (!ok) {
         fprintf(stderr, "[launcher] game code: %s\n", why);
+        g_build_why = why;
         set_failure(FAIL_BUILD);
     }
     return ok;
+}
+
+// The build id of an NSO main (16 bytes at 0x40, as recomplauncher.json checks it too): "" if it can't be read
+static std::string build_id_hex(const std::string &main_path) {
+    FILE *f = fopen(main_path.c_str(), "rb");
+    if (!f) return "";
+    uint8_t id[16];
+    fseek(f, 0x40, SEEK_SET);
+    size_t n = fread(id, 1, sizeof id, f);
+    fclose(f);
+    if (n != sizeof id) return "";
+    char out[2 * sizeof id + 1];
+    for (size_t i = 0; i < sizeof id; i++) snprintf(out + i * 2, 3, "%02x", id[i]);
+    return out;
+}
+
+// The copy already in g_root is the one in `exefs`/`romfs`: same main and the same bytes of romfs.
+static bool same_copy(const std::string &exefs, const std::string &romfs) {
+    struct stat a, b;
+    if (stat((exefs + "/main").c_str(), &a) || stat((g_root + "/exefs/main").c_str(), &b)) return false;
+    if (a.st_size != b.st_size) return false;
+    unsigned long long n = romfs_dir_bytes(romfs.c_str());
+    return n && n == romfs_dir_bytes((g_root + "/romfs").c_str());
+}
+
+// extracted/.prepare: what the game code in there was built from (the build's own id, the copy). Written only once a
+// run has finished and removed before a run starts writing, so a run cut short never looks finished; --prepare reads
+// it to answer "Already built" in seconds instead of copying and building again.
+struct PrepareState {
+    std::string id;        // GAMELIB_ID: the generator, the headers and the flags the game code was built with
+    std::string game;      // "<build id> <exefs/main bytes> <romfs bytes> <romfs.bin bytes>"
+    bool any;
+};
+
+static std::string prepare_state_path(void) { return g_root + "/.prepare"; }
+
+static PrepareState prepare_state_read(void) {
+    PrepareState s;
+    s.any = false;
+    FILE *f = fopen(prepare_state_path().c_str(), "rb");
+    if (!f) return s;
+    char l1[64] = "", l2[256] = "", l3[512] = "";
+    bool ok = fgets(l1, sizeof l1, f) && fgets(l2, sizeof l2, f) && fgets(l3, sizeof l3, f);
+    fclose(f);
+    if (!ok) return s;
+    for (char *p : {l1, l2, l3})
+        if (char *nl = strchr(p, '\n')) *nl = 0;
+    if (strncmp(l1, "prepare 1", 9) || strncmp(l2, "id ", 3) || strncmp(l3, "game ", 5)) return s;
+    s.id = l2 + 3;
+    s.game = l3 + 5;
+    s.any = true;
+    return s;
+}
+
+static bool prepare_state_write(const std::string &game) {
+    FILE *f = fopen(prepare_state_path().c_str(), "wb");
+    if (!f) return false;
+    bool ok = fprintf(f, "prepare 1\nid %s\ngame %s\n", gamelib_id(), game.c_str()) > 0;
+    return fclose(f) == 0 && ok;
+}
+
+// "the copy in g_root is built and current": the game code is there under this build's id, the data image is there with
+// the size the state recorded, and the main is version 1.0.0
+static bool prepared(const PrepareState &s) {
+    if (!s.any || s.id != gamelib_id()) return false;
+    struct stat st;
+    if (stat((g_root + "/romfs.bin").c_str(), &st) || st.st_size <= 0) return false;
+    char bin[64];
+    snprintf(bin, sizeof bin, "%llu", (unsigned long long)st.st_size);
+    size_t sp = s.game.rfind(' ');
+    if (sp == std::string::npos || s.game.substr(sp + 1) != bin) return false;
+    if (!gamelib_present(g_root.c_str())) return false;
+    return build_id_ok(g_root + "/exefs/main");
+}
+
+// exefs/main and romfs/ are in g_root: the player's files, copied there (what the game is built from)
+static bool stored_copy(void) {
+    struct stat st;
+    return stat((g_root + "/exefs/main").c_str(), &st) == 0 && stat((g_root + "/romfs").c_str(), &st) == 0;
+}
+
+// "<build id> <exefs/main bytes> <romfs bytes> <romfs.bin bytes>" of the copy in exefs/romfs (and the data image)
+static std::string copy_fingerprint(const std::string &exefs, const std::string &romfs) {
+    struct stat m;
+    unsigned long long main_bytes = stat((exefs + "/main").c_str(), &m) == 0 ? (unsigned long long)m.st_size : 0;
+    unsigned long long rbytes = romfs_dir_bytes(romfs.c_str());
+    char out[256];
+    snprintf(out, sizeof out, "%s %llu %llu", build_id_hex(exefs + "/main").c_str(), main_bytes, rbytes);
+    return out;
+}
+
+// The setup itself, shared by the start screen's button and the windowless --prepare (--prepare does the same work):
+// src is the player's folder, or "" for the copy already in g_root (an update that only needs its game code again).
+// reuse_stored: take the copy already in g_root when the picked one is the same (same main, same romfs bytes), which
+// is what a run after an update does from what the last one kept. Returns 0 or the FAIL_* kind; detail gets the
+// machine-readable part of a failure (the build id a wrong copy has, what the data image builder said).
+static int setup_work(const std::string &src, bool reuse_stored, std::string &detail) {
+    detail.clear();
+    g_build_why.clear();
+    g_done = 0, g_total = 0, g_phase_base = 0, g_build_frac = -1, g_copy_skipped = false;
+    std::string exefs, romfs;
+    unsigned long long rbytes = 0;
+    bool copy = !src.empty();
+    if (copy) {
+        set_job("Looking for the game files...");
+        find_game(src, 0, exefs, romfs);
+        if (exefs.empty() || romfs.empty()) return FAIL_NOT_FOUND;
+        if (!build_id_ok(exefs + "/main")) {
+            detail = build_id_hex(exefs + "/main");
+            return FAIL_VERSION;
+        }
+        if (reuse_stored && check_copied_files(g_root).empty() && same_copy(exefs, romfs)) copy = false;
+    }
+    if (!copy && !stored_copy()) return FAIL_MISSING;  // (nothing picked and nothing kept)
+    if (copy) {
+        // (the picked folder can't be PMTOK Recomp's own copy: setting up again deletes that first)
+        char a[4096], b[4096];
+        mkdir(g_root.c_str(), 0755);
+        if (realpath(exefs.c_str(), a) && realpath(g_root.c_str(), b) && !strncmp(a, b, strlen(b)) &&
+            (a[strlen(b)] == '/' || a[strlen(b)] == '\\' || !a[strlen(b)])) return FAIL_NOT_FOUND;
+        rt_remove_game_files(g_root.c_str());  // (an earlier or interrupted setup's; removes the folder too)
+        mkdir(g_root.c_str(), 0755);
+        rbytes = romfs_dir_bytes(romfs.c_str());
+        g_total = 2 * rbytes;
+        set_job("Copying the game files...");
+        if (!romfs_copy_tree(exefs.c_str(), (g_root + "/exefs").c_str(), NULL) ||
+            !romfs_copy_tree(romfs.c_str(), (g_root + "/romfs").c_str(), setup_progress)) return FAIL_COPY;
+        g_phase_base = rbytes, g_done = rbytes;
+        exefs = g_root + "/exefs", romfs = g_root + "/romfs";
+    }
+    g_copy_skipped = !copy && check_copied_files(g_root).empty();  // (only the game code to build: the bar is all of it)
+    if (!check_copied_files(g_root).empty()) {  // the data image the game reads (runtime/services/fs.c)
+        if (!rbytes) rbytes = romfs_dir_bytes(romfs.c_str());
+        g_total = 2 * rbytes, g_phase_base = rbytes, g_done = rbytes;
+        set_job("Building the game data image...");
+        char why[256] = "";
+        if (!romfs_build(romfs.c_str(), (g_root + "/romfs.bin").c_str(), setup_progress, why, sizeof why)) {
+            fprintf(stderr, "[launcher] romfs image: %s\n", why);
+            detail = why;
+            return FAIL_COPY;
+        }
+    }
+    if (!build_game_code()) return FAIL_BUILD;  // (build_game_code's own failure line says what happened)
+    std::string why = check_game_files(g_root);
+    if (why.empty()) return 0;
+    detail = why;
+    return why.find("version") != std::string::npos ? FAIL_VERSION : FAIL_MISSING;
 }
 
 static void *extract_thread(void *) {
@@ -335,57 +524,112 @@ static void *extract_thread(void *) {
     pthread_mutex_lock(&g_lock);
     src = g_src;
     pthread_mutex_unlock(&g_lock);
-    g_done = 0, g_total = 0, g_phase_base = 0, g_build_frac = -1, g_copy_skipped = false;
-    std::string exefs, romfs;
-    if (src.empty() && check_copied_files(g_root).empty()) {  // copied already (an update needs new game code)
-        g_copy_skipped = true;
-        if (!build_game_code()) goto done;
-        goto check;
-    }
-    set_job("Looking for the game files...");
-    find_game(src, 0, exefs, romfs);
-    if (exefs.empty() || romfs.empty()) { set_failure(FAIL_NOT_FOUND); goto done; }
-    if (!build_id_ok(exefs + "/main")) { set_failure(FAIL_VERSION); goto done; }
-    {
-        // (the picked folder can't be PMTOK Recomp's own copy: setting up again deletes that first)
-        char a[4096], b[4096];
-        mkdir(g_root.c_str(), 0755);
-        if (realpath(exefs.c_str(), a) && realpath(g_root.c_str(), b) && !strncmp(a, b, strlen(b)) &&
-            (a[strlen(b)] == '/' || a[strlen(b)] == '\\' || !a[strlen(b)])) {
-            set_failure(FAIL_NOT_FOUND);
-            goto done;
-        }
-        rt_remove_game_files(g_root.c_str());  // (an earlier or interrupted setup's; removes the folder too)
-        mkdir(g_root.c_str(), 0755);
-        unsigned long long rbytes = romfs_dir_bytes(romfs.c_str());
-        g_total = 2 * rbytes;
-        set_job("Copying the game files...");
-        if (!romfs_copy_tree(exefs.c_str(), (g_root + "/exefs").c_str(), NULL) ||
-            !romfs_copy_tree(romfs.c_str(), (g_root + "/romfs").c_str(), setup_progress)) {
-            set_failure(FAIL_COPY);
-            goto done;
-        }
-        g_phase_base = rbytes, g_done = rbytes;
-        set_job("Building the game data image...");
-        char why[256] = "";
-        if (!romfs_build((g_root + "/romfs").c_str(), (g_root + "/romfs.bin").c_str(), setup_progress, why, sizeof why)) {
-            fprintf(stderr, "[launcher] romfs image: %s\n", why);
-            set_failure(FAIL_COPY);
-            goto done;
-        }
-        if (!build_game_code()) goto done;
-    }
-check:
-    {
-        std::string why = check_game_files(g_root);
-        if (why.empty()) set_job("Game files ready.");
-        else set_failure(why.find("version") != std::string::npos ? FAIL_VERSION : FAIL_MISSING);
-    }
+    std::string detail;
+    int r = setup_work(src, false, detail);
+    if (r == FAIL_BUILD) goto done;
+    if (r) { set_failure(r); goto done; }
+    set_job("Game files ready.");
 done:
     pthread_mutex_lock(&g_lock);
     g_busy = false;
     pthread_mutex_unlock(&g_lock);
     return NULL;
+}
+
+// ------------------------------------------------------------------ --prepare: the setup without a window
+// RecompLauncher's setup step, and what play.cmd's own setup button does with no window. Prints its progress on stdout
+// (main.c: nothing of it goes to the log) and, when it fails, the reason in words a player can act on. game_dir is the
+// player's copy ({input:game}) or NULL/"": run again from what the last run kept (keeps_copy).
+static std::string prepare_failure_text(int kind, const std::string &detail) {
+    switch (kind) {
+    case FAIL_NOT_FOUND:
+        return "No game files in that folder: choose the one with exefs and romfs, or the folder that holds them.";
+    case FAIL_VERSION:
+        return "This folder isn't version 1.0.0 of Paper Mario: The Origami King" +
+               (detail.empty() ? std::string(".") : " (its exefs/main has build ID " + detail + ").");
+    case FAIL_COPY:
+        if (detail.find("disk full") != std::string::npos || detail.find("can't write") != std::string::npos)
+            return "Not enough free space: this needs about 13 GB free on the game's drive, and the same again while "
+                   "it copies. Free some up and set the game up again.";
+        return "The game files couldn't be copied: make sure there's about 13 GB free on the game's drive, and that "
+               "your extracted copy is complete.";
+    case FAIL_MISSING:
+        return "The game's files are missing from this installation: set the game up again with your own copy (the "
+               "exefs and romfs folders of version 1.0.0).";
+    case FAIL_BUILD:
+        return "The game's code didn't build on this PC" +
+               (g_build_why.empty() ? std::string(".") : " (" + g_build_why + ").") +
+               " Make sure there's about 2 GB free and try again.";
+    default: return "The setup didn't finish.";
+    }
+}
+
+extern "C" bool launcher_prepare(const char *game_dir, char *why, size_t why_size) {
+    g_headless = true;
+    g_root = std::string(rt_data_root()) + "/extracted";
+    mkdir(g_root.c_str(), 0755);
+    prepare_line(0.01, "Checking the game files...");
+    std::string src = game_dir ? game_dir : "";
+    while (!src.empty() && (src.back() == '\\' || src.back() == '/')) src.pop_back();
+    // what the last finished run built from, and the copy it is about to be compared with
+    PrepareState was = prepare_state_read();
+    if (was.any) fprintf(stderr, "[prepare] built before: id %s, %s\n", was.id.c_str(), was.game.c_str());
+    else fprintf(stderr, "[prepare] no record of a finished run (extracted/.prepare)\n");
+    std::string exefs = g_root + "/exefs", romfs = g_root + "/romfs";
+    if (!src.empty()) {
+        std::string se, sr;
+        find_game(src, 0, se, sr);
+        if (se.empty() || sr.empty()) {
+            snprintf(why, why_size, "%s", prepare_failure_text(FAIL_NOT_FOUND, "").c_str());
+            return false;
+        }
+        if (!build_id_ok(se + "/main")) {
+            snprintf(why, why_size, "%s", prepare_failure_text(FAIL_VERSION, build_id_hex(se + "/main")).c_str());
+            return false;
+        }
+        if (was.any && was.id == gamelib_id()) {  // same copy as the last run: [ ] build id, main bytes, romfs bytes
+            std::string f = copy_fingerprint(se, sr);
+            std::string head = was.game.substr(0, was.game.rfind(' '));
+            if (head != f) {
+                fprintf(stderr, "[prepare] another copy of the game (%s, built from %s): building it again\n",
+                        f.c_str(), head.c_str());
+            } else if (!prepared(was)) {
+                fprintf(stderr, "[prepare] the copy or the game code changed since that run: building it again\n");
+            } else {
+                prepare_line(1, "Already built");
+                return true;
+            }
+        }
+        exefs = se, romfs = sr;
+    } else {
+        if (was.any && was.id == gamelib_id() && prepared(was)) {
+            prepare_line(1, "Already built");
+            return true;
+        }
+        if (!stored_copy()) {  // (nothing kept: the player's copy is needed)
+            snprintf(why, why_size, "%s", prepare_failure_text(FAIL_MISSING, "").c_str());
+            return false;
+        }
+    }
+    // a run is starting to write: the state file goes first, and comes back only once it has finished
+    rt_remove_game_file(g_root.c_str(), ".prepare");
+    std::string detail;
+    int r = setup_work(src, true, detail);
+    if (r) {
+        snprintf(why, why_size, "%s", prepare_failure_text(r, detail).c_str());
+        return false;
+    }
+    std::string fp = copy_fingerprint(exefs, romfs);
+    struct stat st;
+    char bin[64] = "0";
+    if (stat((g_root + "/romfs.bin").c_str(), &st) == 0) snprintf(bin, sizeof bin, "%llu", (unsigned long long)st.st_size);
+    if (!prepare_state_write(fp + " " + bin)) {
+        snprintf(why, why_size, "%s", "The setup finished, but its record couldn't be written: check that the drive "
+                                      "isn't full or read-only, then set the game up again.");
+        return false;
+    }
+    prepare_line(1, "Done");
+    return true;
 }
 
 // ------------------------------------------------------------------ folder dialog (SDL calls back on any thread)
@@ -852,8 +1096,12 @@ static void prelaunch_tab(float sc) {
 extern "C" void launcher_run(const char *root) {
     g_root = root;
     g_start_screen = 1;
+    // Under RecompLauncher the launcher installs the game's releases and keeps it up to date, and a self-update would
+    // replace the files under it: no check at all, and the line where its result would go says who does that now.
+    const char *rl = getenv("RECOMPLAUNCHER");
+    bool under_launcher = rl && *rl && strcmp(rl, "0") != 0;
     static bool update_checked;  // (once per launch, not again after a "Title screen" reboot)
-    if (!update_checked && !getenv("EOWRECOMP_NO_UPDATE_CHECK")) {
+    if (!update_checked && !under_launcher && !getenv("EOWRECOMP_NO_UPDATE_CHECK")) {
         update_checked = true;
         pthread_t t;
         if (pthread_create(&t, NULL, update_thread, NULL) == 0) pthread_detach(t);
@@ -1492,6 +1740,11 @@ extern "C" void launcher_run(const char *root) {
                         ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
                     }
                     if (click) SDL_OpenURL((RELEASE_PAGE + upd).c_str());
+                } else if (under_launcher) {  // (nothing to download: the launcher installs and updates the game)
+                    const char *t = tr("RecompLauncher keeps this up to date");
+                    float ls = fs * 0.92f;
+                    ImVec2 tsz = font->CalcTextSizeA(ls, FLT_MAX, 0, t);
+                    text(ImVec2(right - tsz.x, y + vsz.y + 2 * s), ls, IM_COL32(200, 214, 250, 255), t, false);
                 }
             }
             ImGui::PopFont();

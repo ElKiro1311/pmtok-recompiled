@@ -3,6 +3,8 @@
 // Data root: everything the app writes or the user brings - extracted/ (game files), rando/ (seeds), save/,
 // cache/ (shaders / pipelines), fonts/ (imported), pmtok-recomp.ini. rt_paths_init() picks it and makes it the
 // working directory, so the rest of the runtime opens those by their relative names. In order:
+//   0. RECOMPLAUNCHER_DATA (set by RecompLauncher: {data}, recompdata in the game's own folder - everything the game
+//      makes goes there and an update keeps it)
 //   1. EOWRECOMP_DATA_ROOT (tests, scratch installs)
 //   2. dev / portable mode: the starting directory already has extracted/ (a source checkout: `./build/pmtok-recomp
 //      extracted`, the test scripts) - used as is

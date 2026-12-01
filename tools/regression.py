@@ -29,6 +29,10 @@ REG = os.path.abspath(os.environ.get("REG_DIR") or os.path.join(ROOT, "build", "
 REF = os.path.join(ROOT, "build", "ref")
 LOG = os.path.join(REG, "regression.log") if os.environ.get("REG_DIR") else os.path.join(ROOT, "build", "regression.log")
 PIDF = os.path.join(REG, "pid.txt")
+# An installed copy, started the way RecompLauncher does it: REG_PLAY=<the game's folder> runs `--play <folder>`, and
+# REG_DATA_ROOT=<data root> is the one it uses (the Launcher's {data}) instead of REG/data.
+PLAY = os.environ.get("REG_PLAY")
+DATA_ROOT = os.path.abspath(os.environ["REG_DATA_ROOT"]) if os.environ.get("REG_DATA_ROOT") else os.path.join(REG, "data")
 
 HIST_BINS = 8
 HIST_INTER_MIN = 0.55  # 23c: the good ones give > 0.7; the broken executable gives ~0
@@ -226,9 +230,9 @@ def main():
     # the regression OVERWROTE the player's save/save_0). The root has extracted/ as a junction
     # to the repo's (create it once: New-Item -ItemType Junction ... -Target <repo>/extracted) and a
     # save that is deleted on every run: the sequence always starts with a new game.
-    data_root = os.path.join(REG, "data")
+    data_root = DATA_ROOT
     os.makedirs(data_root, exist_ok=True)
-    if not os.environ.get("REG_DIR") and not os.path.isdir(os.path.join(data_root, "extracted")):
+    if not os.environ.get("REG_DIR") and not os.environ.get("REG_DATA_ROOT") and not os.path.isdir(os.path.join(data_root, "extracted")):
         print(f"ERROR: {data_root}\\extracted is missing (junction to the repo's extracted); the regression")
         print("       no longer touches the player's save: create it before going on")
         return 1
@@ -242,8 +246,10 @@ def main():
     })
     try:
         before = game_pids()
+        args = [EXE, "--play", PLAY] if PLAY else \
+               [EXE, os.path.join(ROOT, "extracted") if os.environ.get("REG_DIR") else "extracted"]
         with open(LOG, "wb") as lf:
-            p = subprocess.Popen([EXE, os.path.join(ROOT, "extracted") if os.environ.get("REG_DIR") else "extracted"],
+            p = subprocess.Popen(args,
                                  cwd=ROOT if os.environ.get("REG_DIR") else EXE_ROOT, stdout=lf, stderr=subprocess.STDOUT, env=env)
         pid, adopted = p.pid, False  # the game may re-exec (plat_exec) and another process is left
         deadline = time.time() + 40

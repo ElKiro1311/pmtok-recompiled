@@ -217,6 +217,13 @@ static void android_env_file(void) {
 }
 #endif
 
+// The windowless setup step (runtime/ui/launcher.mm): the same work the start screen's button does, without a window,
+// printing "progress <0..1> <text>" lines on stdout. true = the game files are ready (or were already built); false =
+// why says, in words a player can act on, what stopped it.
+extern bool launcher_prepare(const char *game_dir, char *why, size_t why_size);
+// 3: told to play a folder that isn't set up (the Launcher's start, or --play by hand); declared in recomplauncher.json
+#define EXIT_NO_GAME_FILES 3
+
 int main(int argc, char **argv) {
     plat_init();
     plat_thread_name("eow-main");
@@ -228,9 +235,15 @@ int main(int argc, char **argv) {
     const char *root = getenv("EOWRECOMP_GAME_DIR");  // game files folder (play.cmd sets it when there's no local extracted/)
     if (!root || !*root) root = "extracted";  // (in the data root)
     bool skip_launcher = getenv("EOWRECOMP_NO_LAUNCHER") || getenv("EOWRECOMP_INPUT");  // tests boot straight in
+    bool play_now = false;            // --play: play the game files now (RecompLauncher's start)
+    bool prepare = false;             // --prepare: set the game files up without a window (RecompLauncher's setup step)
+    const char *prepare_src = NULL;   // --game=<folder>: the player's own copy for that step
     static char arg_root[4096];  // (realpath: PATH_MAX)
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--play")) skip_launcher = true;
+        if (!strcmp(argv[i], "--play")) skip_launcher = true, play_now = true;
+        else if (!strcmp(argv[i], "--prepare")) prepare = true;
+        else if (!strncmp(argv[i], "--game=", 7)) prepare_src = argv[i] + 7;
+        else if (!strcmp(argv[i], "--game") && i + 1 < argc) prepare_src = argv[++i];
         else if (argv[i][0] != '-' && realpath(argv[i], arg_root)) root = arg_root;  // (only real folders: play.cmd always passes one)
     }
     rt_paths_init();  // the data root becomes the working directory (runtime/paths.h)
@@ -240,6 +253,32 @@ int main(int argc, char **argv) {
 #define EOWRECOMP_VERSION "dev"
 #endif
     LOG("PMTOK Recomp %s: a static recompilation of Paper Mario: The Origami King (v1.0.0) for PC\n", EOWRECOMP_VERSION);
+    if (prepare) {  // no window, nothing asked, everything from the arguments: stdout is the step's progress
+        char why[1024] = "";
+        if (launcher_prepare(prepare_src, why, sizeof why)) return 0;
+        fprintf(stdout, "%s\n", why);  // (the last line: what the player is shown when the step fails)
+        fflush(stdout);
+        return 1;
+    }
+    if (play_now) {  // the game's own files and code, before any window: say what is missing instead of vanishing
+        char p[1100];
+        snprintf(p, sizeof p, "%s/exefs/main", root);
+        FILE *f = fopen(p, "rb");
+        bool have_exefs = f != NULL;
+        if (f) fclose(f);
+        snprintf(p, sizeof p, "%s/romfs.bin", root);
+        f = fopen(p, "rb");
+        bool have_data = f != NULL;
+        if (f) fclose(f);
+        if (!have_exefs) {
+            fprintf(stderr, "PMTOK Recomp: no game files in %s: set the game files up again.\n", root);
+            return EXIT_NO_GAME_FILES;
+        }
+        if (!have_data || !gamelib_present(root)) {
+            fprintf(stderr, "PMTOK Recomp: the game code or its data is missing from %s: set the game files up again.\n", root);
+            return EXIT_NO_GAME_FILES;
+        }
+    }
 #ifdef __ANDROID__
     android_env_file();
     if (!g_guest_reserved && !plat_reserve_guest(GUEST_LO, GUEST_HI)) {

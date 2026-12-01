@@ -152,6 +152,7 @@ static const struct { const char *en, *es; } DICT[] = {
     {"This only needs to be done once and may take a while.", "Solo hay que hacerlo una vez y puede tardar un rato."},
     {"Update available!  ", "¡Nueva versión disponible!  "},
     {"DOWNLOAD ", "DESCARGAR "},
+    {"RecompLauncher keeps this up to date", "RecompLauncher mantiene esto actualizado"},
     // in-game menu (runtime/ui/menu.mm)
     {"Video", "Vídeo"},
     {"Audio", "Sonido"},

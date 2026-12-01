@@ -384,8 +384,11 @@ PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_
     HANDLE log = CreateFileW(wlog, append_log ? FILE_APPEND_DATA : GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                              &sa, append_log ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (log == INVALID_HANDLE_VALUE) return 0;
-    STARTUPINFOW si = {.cb = sizeof si, .dwFlags = STARTF_USESTDHANDLES, .hStdInput = NULL, .hStdOutput = log,
-                       .hStdError = log};
+    // An empty stdin (NUL), not an invalid handle: the setup step runs with no window and an empty stdin (the way
+    // RecompLauncher starts it), and a compiler that reads its input then sees end of file instead of a broken handle.
+    HANDLE in = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
+    STARTUPINFOW si = {.cb = sizeof si, .dwFlags = STARTF_USESTDHANDLES, .hStdInput = in,
+                       .hStdOutput = log, .hStdError = log};
     PROCESS_INFORMATION pi;
     // CreateProcess doesn't resolve relative paths written with '/' (e.g. a helper under tools/): pass the program
     // as a full path, like posix_spawn takes it as given
@@ -396,6 +399,7 @@ PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_
     BOOL ok = CreateProcessW(app, wcmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, NULL, &si, &pi);
     if (!ok) fprintf(stderr, "[plat] could not start %s (error %lu)\n", argv[0], GetLastError());
     CloseHandle(log);
+    if (in != INVALID_HANDLE_VALUE) CloseHandle(in);
     if (!ok) return 0;
     // every child in one job that ends with this process (a compiler's own children too: no leftovers on quit)
     static HANDLE job;
