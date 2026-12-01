@@ -1227,8 +1227,17 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
         set_reg(c, d, FRES(t, false));
     } else if (OPM(0x5c68000000000000ull, 0xfff8000000000000ull) || OPM(0x4c68000000000000ull, 0xfff8000000000000ull) ||
                OPM(0x3868000000000000ull, 0xfef8000000000000ull)) {  // FMUL
-        static const char *const scale[] = {"", " * 0.5f", " * 0.25f", " * 0.125f", " * 8.0f", " * 4.0f", " * 2.0f", ""};
-        sprintf(t, "(%s * %s%s)", F(R(a)), NA(F(B(true)), bits(w, 48, 1), false), scale[bits(w, 41, 3)]);
+        // The scale (bits 41-43) is an exact power-of-two factor applied to the FIRST operand
+        // BEFORE the multiply, so the product is rounded once — src: Ryujinx
+        // InstEmitFloatArithmetic.EmitFmul (srcA = FPMultiply(srcA, scaleConst), then
+        // res = FPMultiply(srcA, srcB)). Multiplying first rounded a subnormal product and
+        // only then scaled it: forward.bfsha 14*2^-149 * 0.25 * 2 gave 8 instead of 7 (the
+        // scale is exact on a normal operand, the premature product was not).
+        static const char *const scale[] = {"", "0.5f", "0.25f", "0.125f", "8.0f", "4.0f", "2.0f", ""};
+        const char *sc = scale[bits(w, 41, 3)];
+        const char *bv = NA(F(B(true)), bits(w, 48, 1), false);
+        if (*sc) sprintf(t, "((%s * %s) * %s)", F(R(a)), sc, bv);
+        else sprintf(t, "(%s * %s)", F(R(a)), bv);
         set_reg(c, d, FRES(t, bits(w, 50, 1)));
     } else if (OPM(0x1e00000000000000ull, 0xff00000000000000ull)) {  // FMUL32I
         sprintf(t, "(%s * as_type<float>(0x%08xu))", F(R(a)), (uint32_t)bits(w, 20, 32));
