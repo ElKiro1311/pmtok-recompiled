@@ -1,0 +1,505 @@
+0.12.0-alpha - PRIMERA VERSION PUBLICA: PMTOK RECOMP.
+
+Todas las versiones anteriores a la 0.12.0 se desarrollaron en privado; sus notas son el registro de cómo se
+construyó el port, de la primera línea de código a la primera versión pública, y los hashes de commit que citan
+los documentos (STATUS, RELEASES y demás) apuntan a esa historia.
+- El programa se llama PMTOK Recomp y su ejecutable es pmtok-recomp.exe; el titulo de la ventana, la pantalla de
+  inicio y la primera linea del registro lo dicen.
+- TU COPIA DEL JUEGO, YA EXTRAIDA: la pantalla de inicio pide una carpeta con las carpetas exefs y romfs de la version
+  1.0.0 (o un romfs.bin suelto) y nada mas. Ya no lee un paquete del juego: ese camino, y todo lo que iba con el, se ha
+  quitado. La comprobacion de version se queda: el build id del modulo main tiene que ser el de la 1.0.0.
+- PAQUETE PARA JUGAR (make dist): PMTOK-Recomp-<version>-windows-x64.zip con el ejecutable de version, las
+  bibliotecas que necesita con sus licencias (FFmpeg en su version LGPL, para las peliculas), el generador del codigo
+  del juego y zig, para que la pantalla de inicio compile el codigo del juego en el PC del jugador, mas play.cmd y
+  play-with-options.cmd y una guia corta en cada idioma (README-installed.txt y README-installed.es.txt).
+- TODO EN INGLES: codigo, comentarios, lineas de registro, herramientas, documentos y notas de version. Lo que lee un
+  jugador existe tambien en espanol (README.es.md, la mitad espanola de la interfaz y de estas notas).
+- Las herramientas pierden sus nombres y opciones en espanol: live.py, map_tour.py, battle_tour.py y regression.py,
+  con --wait, --skip, --all, --sheets y status; el protocolo en vivo escribe done.txt y game.log, en build/live/.
+- data/pipe_keys3.bin se queda, con su formato documentado: huellas de programas de sombreado y del estado de los
+  pipelines, no contenido del juego.
+- Todas las versiones anteriores se hicieron en privado; sus notas se conservan debajo tal y como se escribieron.
+
+0.11.6-alfa - LO QUE PODIA CRECER O LLENARSE EN UNA SESION LARGA, CERRADO Y MEDIDO.
+- Las diez filas de la auditoria de docs/LONG_SESSIONS.md estan cerradas. Los objetos del nucleo que el juego abre y
+  no cierra (menus, peliculas, audio, sesiones, eventos) se liberan con su ultimo mango; la busqueda en las tablas de
+  programas y pipelines esta acotada y una tabla llena reutiliza su hueco mas viejo en vez de colgarse; las sombras de
+  las listas de ordenes se liberan tras 10 minutos sin usarlas y al reiniciar; los muestreadores de textura van por
+  su descripcion (16 distintos en una partida normal); la lista de pipelines muertos crece en vez de filtrar los que
+  sobran; el renderizador de audio se para con su servicio; un solo servicio de reserva por nombre desconocido; un
+  solo mango por evento.
+- Revisar esas filas encontro y corrigio tres fallos: un servicio del hueco 1 de un dominio no tenia referencia
+  propia, una peticion se servia sin referencia sobre su sesion y una lista de ordenes enviada despues de que se
+  liberara su sombra se recorria sobre memoria liberada (ahora se salta, con una linea en el registro).
+- Medido en una sesion de estres de 20 minutos (112 saltos de mapa, la misma semilla) contra el ejecutable de la
+  0.11.5: la memoria privada es una meseta que sigue al mapa que se visita, la misma en los dos: 2.995 MB en el titulo
+  (3.180), mediana de 6.047 (5.900), maximo de 10.915 (11.004), segunda mitad plana (-5,6 y +2,1 MB por salto) y
+  6.276 MB en los ultimos 25 saltos (6.349).
+- tools/stress.py anota la memoria privada de cada salto, para ajustar la curva en vez de leerla a ojo.
+- La biblioteca del codigo del juego no cambia (efceed49f5691b9a).
+
+0.11.5-alfa - SESIONES LARGAS SIN QUE CREZCA LA MEMORIA, RESOLUCION HASTA 4K Y LA PRIMERA EJECUCION COMPLETA.
+- Jugar ya no hace crecer la memoria: los programas de sombreado se reconocen por su contenido y no por la direccion
+  en que el juego los carga, los hilos devuelven lo que usan y las listas de ordenes toman memoria segun se escribe.
+  Las mismas 16 zonas doce veces seguidas se quedan en 4 GB; antes subian 0,3 GB cada vuelta.
+- "Resolucion de la escena" en el menu: 900p (la de la consola), 1440p y 4K, donde el modo 3840 x 2160 propio del
+  motor dibuja toda la imagen, interfaz incluida.
+- La primera ejecucion (con las caches vacias): lo que hay en pantalla se compila antes que el resto y los programas
+  de computo se esperan. 16 zonas: 9 dibujos saltados en el titulo y 108 en las zonas (2778 y 750 antes).
+- Por encima de 30 fps: la camara de los combates que retrocede hasta que cabe todo, y uno de los pasos de arrancar
+  papel, al ritmo de la consola.
+- Los archivos del juego se cierran cuando el juego los cierra: el archivo de la partida no se podia borrar ni
+  cambiar de nombre mientras el juego corria (borrar una partida desde su propio menu fallaba).
+- La tabla de sombreados preparados antes de hacer falta conoce los programas de computo.
+- docs/LONG_SESSIONS.md: lo que aun puede crecer o llenarse en una sesion de 20 horas.
+- La biblioteca del codigo del juego hay que rehacerla (la pantalla de inicio lo hace).
+
+0.11.4-alfa - EL BARCO AL RITMO DE LA CONSOLA Y GUARDADO A PRUEBA DE CORTES.
+- El barco del Gran Mar iba al doble a 60 fps y al cuadruple a 120.
+- Las partidas guardadas van por diario, como en la consola: lo que queda a mitad de escribir cuando el juego se
+  corta nunca sustituye a la partida, y se conserva la anterior a la ultima (save_0.bak).
+- Sin memoria de video, el juego espera y reintenta en vez de cerrarse; la cache de texturas toma como mucho la
+  mitad de la tarjeta.
+- Se preparan antes de hacer falta mas pipelines (1340 programas y 2627 pipelines conocidos).
+- docs/AUDIT.md: lo que el juego puede pedir y el port no hace. El README y todos los mensajes estan al dia y en
+  ingles.
+- La biblioteca del codigo del juego hay que rehacerla (la pantalla de inicio lo hace).
+
+0.11.3-alfa - LOS BRAZOS MIL DE 1000 SIN GIROSCOPIO, Y VIBRACION.
+- Sin sensor de movimiento (mandos de Xbox, teclado) el stick derecho hace de giroscopio, y estaba roto: se quedaba
+  en la inclinacion inicial para siempre, con los ejes cambiados, y el stick derecho del teclado no hacia nada. Ahora
+  arriba estira los brazos e izquierda/derecha los mueven; apretar el stick es una sacudida. (El menu del propio
+  juego tambien puede desactivar el control por movimiento.)
+- Un mando con giroscopio que se desenchufaba dejaba su ultimo giro encendido.
+- Vibracion: la vibracion del juego mueve los dos motores del mando.
+- Vulkan: una pasada entera con la capa de validacion, sincronizacion incluida (11 zonas): su unico error, uso de
+  almacenamiento en imagenes sRGB, esta corregido.
+
+0.11.2-alfa - CORREGIDO: TIRAS VERDES EN CIUDAD TOAD, OBJETOS NEGROS Y CORTES AL GUARDAR.
+- La hierba de Ciudad Toad se estiraba por toda la ciudad (una doble carga en su propio registro de indices en 57
+  sombreados de vertices).
+- Los objetos que Mario sostiene (la tarjeta de sellos de Shangri-Spa...) salian negros y lo translucido no recibia
+  luz: los sombreados de dibujo no podian leer los buffers de almacenamiento.
+- El juego podia cerrarse al guardar, y en 14 zonas de la historia: setjmp/longjmp no estaba recompilado (la imagen
+  de una partida guardada se vuelve a comprimir, mas pequena, hasta que cabe).
+- Orden en vivo DBG y EOWRECOMP_GLSL_DIR para mirar dentro de un fotograma; tools/test_patches.py comprueba cada
+  parche contra la instruccion que sustituye.
+- La biblioteca del codigo del juego hay que rehacerla (la pantalla de inicio lo hace).
+
+0.11.1-alfa - CORRECCION IMPORTANTE: NO HABIA TIEMPO PARA COLOCAR A LOS ENEMIGOS EN LOS COMBATES (SOLO EN LA 0.11.0).
+- El reloj de la fase del anillo de un combate se agotaba en su primer fotograma, a cualquier velocidad. Vuelve a
+  contar un segundo por segundo.
+- Por encima de 30 fps: Mario empieza a andar como en la consola (tardaba la mitad a 60), y lo mismo la velocidad que
+  pierde en el aire, la atenuacion del sonido, las botas que monta, tres de los Brazos Mil de 1000 y el indicador de
+  vida.
+- Lo que los guiones de eventos mueven durante un numero de milisegundos tarda lo mismo a cualquier velocidad (hasta
+  un 14 % mas a 144 fps).
+- Orden en vivo SETUP <id> (las preparaciones propias de los desarrolladores de cada punto de la historia) y
+  tools/story_tour.py.
+- La biblioteca del codigo del juego hay que rehacerla (la pantalla de inicio lo hace).
+
+0.11.0-alfa - 90, 120, 144 Y 240 FPS; A CUALQUIER VELOCIDAD, TODO AL RITMO DE LA CONSOLA.
+- Opciones, Video, Fotogramas por segundo: 30, 60, 90, 120, 144 o 240.
+- La interfaz del juego cuenta fotogramas (bocadillos, avisos, rotulos, la ayuda de un jugador quieto) y sus
+  animaciones avanzan un paso fijo por fotograma: a 60 fps iban al doble. Van por tiempo ahora, y el menu, que se
+  actualizaba 30 veces por segundo para esconderlo, va a la velocidad elegida.
+- Personas, enemigos y Toads que caen (su gravedad tenia el 1/30 s de la consola como constante), la camara de los
+  combates y los Brazos Mil de 1000: lo mismo.
+- Los guiones que esperan un numero de fotogramas o de milisegundos acaban en la misma rejilla de 30 Hz que el resto.
+- Por encima de 60 fps el tiempo de un fotograma es una fraccion de la unidad del juego: saltos y gravedad,
+  temporizadores en unidades enteras y los bucles "mientras quede tiempo" son exactos a cualquier velocidad. El
+  cronometro que iba al doble a 60 fps esta corregido. A 30 fps el codigo es el original.
+- La biblioteca del codigo del juego hay que rehacerla (la pantalla de inicio lo hace).
+
+0.10.6-alfa - CORREGIDO: PANTALLAS DE CARGA QUE NO ACABABAN Y DATOS DE PARTIDA CORRUPTOS.
+- La memoria del juego se comparte con la GPU en trozos de 64 MB. Fijar un trozo hace que el controlador lea el
+  primer byte de cada pagina y lo vuelva a escribir, asi que un byte que el juego guardara en ese mismo instante se
+  perdia. Los trozos se fijaban en segundo plano mientras el juego los llenaba: de vez en cuando un byte de un
+  archivo en plena descompresion volvia atras, su suma de comprobacion no cuadraba y el juego descomprimia el mismo
+  bloque para siempre (una partida nueva de cada diez, aproximadamente, a 120 fps). Ahora un trozo se fija antes de
+  que el juego reciba cualquiera de su memoria. 60 partidas nuevas a 120 fps sin un solo cuelgue.
+- Dos hilos tocando la misma memoria sin escribir a la vez podian tomarse por un cierre.
+
+0.10.5-alfa - 60 FPS: LOS GUIONES DE EVENTOS SIEMPRE A SU PROPIA VELOCIDAD.
+- La compuerta que mantiene los guiones a 30 pasos por segundo leia el tiempo en los bits equivocados: despues de los
+  primeros 50 segundos, los guiones iban al doble durante unos 45 de cada 224 segundos. Ahora van exactamente a 30
+  pasos por segundo a cualquier velocidad. (Los 30 fps no se veian afectados.)
+
+0.10.4-alfa - EL ULTIMO ESPANOL DEL CODIGO.
+- Comentarios, nombres de funciones, etiquetas del registro, pruebas y herramientas en ingles; las ordenes en vivo y
+  los argumentos antiguos siguen funcionando.
+
+0.10.3-alfa - NADA DE ESPERAR A LA GPU EN CADA FOTOGRAMA.
+- El juego lee un pixel de su imagen en cada fotograma. El port esperaba a que la GPU lo entregara (3,3 ms por
+  fotograma en Ciudad Toad); ahora llega cuando la GPU acaba, como en la consola. Ciudad Toad sin limite: de 85 a
+  150 fps.
+- Ordenes en vivo EVTS y EVT <funcion> que listan y lanzan los eventos de guion de una zona; tools/event_tour.py los
+  fotografia.
+
+0.10.2-alfa - EL REPOSITORIO EN INGLES.
+- Comentarios, mensajes del registro, documentacion y nombres de herramientas en ingles; la documentacion espanola
+  en docs/es.
+- Nuevo: docs/ENVIRONMENT.md (todas las variables EOWRECOMP_*), docs/ARCHITECTURE.md y docs/CONTRIBUTING.md.
+- 18 minutos de juego aleatorio con el juego fijado a dos CPUs: sin cierres.
+
+0.10.1-alfa - CUATRO CORRECCIONES DE HILOS Y UNA PRUEBA DE ESTRES.
+- Las tablas de claves de pipelines, la tabla de programas de sombreado y las texturas finalizadas se tocaban desde
+  dos hilos a la vez; ahora cada una es de un solo dueno o va bajo cerrojo. El texto GLSL de cada programa compilado
+  (unos 190 KB cada uno) se libera.
+- tools/stress.py salta entre zonas al azar con el juego fijado a una a tres CPUs: 151 cambios de zona en dos CPUs
+  sin cierres, a 30 fps constantes. 25 minutos de juego aleatorio a 60 fps: sin cierres, memoria estable.
+
+0.10.0-alfa - 60 FOTOGRAMAS POR SEGUNDO (OPCIONAL), AL RITMO PROPIO DEL JUEGO.
+- Menu > Video > Fotogramas por segundo: 30 (por defecto, como en Switch) o 60. Se aplica la proxima vez que el juego
+  arranca.
+- El mundo, los menus y los guiones de eventos guardan su velocidad: el reloj del juego avanza por fotogramas reales,
+  y los menus y guiones siguen pasando 30 veces por segundo.
+- Medido a 60,0 fps constantes: titulo, paseo en kart, Ciudad Toad, ocho zonas mas y cuatro combates contra jefes.
+  Los temporizadores del anillo, los dialogos y las peliculas van a la misma velocidad que a 30.
+
+0.9.7-alfa - NADA DE 4 GB/S DE RESUMENES DE TEXTURAS.
+- Toda textura acababa marcada como "cambia en cada fotograma" y se resumia entera en cada fotograma (12.667
+  resumenes por segundo en Ciudad Toad, 5 ms de CPU por fotograma). Las texturas se comprueban ahora con el
+  seguimiento de escrituras de paginas del sistema: unos 100 resumenes por segundo.
+- tools/vigia.py: un punto de observacion de hardware sobre el juego en marcha.
+
+0.9.6-alfa - LAS 313 ZONAS COMPROBADAS, UN TIRONCILLO MENOS Y NINGUNA OPCION DEL MENU QUE ROMPA LA IMAGEN.
+- Todas las zonas del juego cargan y dibujan bien entrando como lo hace la historia (puerta correcta, companero
+  correcto).
+- Los ultimos combates que faltaban por fotografiar (oso de hielo, gomas, sacapuntas) estan bien tambien.
+- Los buffers que cruzan de un trozo de 64 MB al siguiente ya no frenan el primer dibujo de un combate (28 ms).
+- El menu ya no ofrece relacion de aspecto ni resolucion interna: las camaras del juego son 16:9 y su iluminacion
+  funciona a 1920x1080. Otras formas de ventana muestran bandas.
+- Las mayusculas acentuadas y Encendido/Apagado estan bien en el menu espanol.
+
+0.9.5-alfa - UNA INTERFAZ PROPIA: DOBLE CLIC PARA JUGAR Y MENU EN INGLES Y ESPANOL.
+- play.cmd abre la pantalla de inicio, donde se preparan los archivos del juego; play-with-options.cmd entra directo
+  en el juego una vez listos. Los dos dicen que falta, si falta algo.
+- Pantalla de inicio, menu del juego, mensajes de error y titulo de la ventana llevan el nombre de este juego, en
+  ingles y espanol (siguiendo al sistema, o elegido en el menu).
+- El movimiento es automatico por defecto: los sensores del mando si los tiene, el stick derecho si no.
+- El boton que borraba los archivos del juego se ha ido.
+- README en ingles y espanol.
+
+0.9.4-alfa - SIN TIRONES EN EL PRIMER DIBUJO, SILUETAS DE VERDAD Y EL JUEGO ENTERO FOTOGRAFIADO.
+- La memoria del juego entra en la GPU en trozos de 64 MB con un hilo en segundo plano en vez de bloque a bloque
+  mientras se dibuja: nada de tirones de 15-28 ms en los combates y al entrar en una zona.
+- Las texturas se suben en los huecos de cada fotograma en cuanto el juego las carga: el primer fotograma de un
+  combate baja de 293 ms a 124 ms.
+- Los contadores de oclusion devuelven resultados reales, asi que la silueta de Mario tras los objetos se comporta
+  como en la consola.
+- Cuando se acaba la memoria de video, el juego sigue en memoria del sistema en vez de cerrarse.
+- La tabla de pipelines que viene de fabrica cubre las 313 zonas y 70 combates (991 programas, 2.097 pipelines).
+
+0.9.3-alfa - REVERBERACION Y 10 GB MENOS DE MEMORIA.
+- El efecto auxiliar del renderizador de audio sigue el protocolo de la consola, asi que la reverberacion y los
+  efectos maestros del juego funcionan (estaban desactivados porque enmudecian el juego).
+- Las pilas de los hilos invitados se reservan en vez de comprometerse: la memoria privada en la pantalla de titulo
+  baja de 13 GB a 2,5 GB.
+- Quedarse sin memoria mientras se ve un video ya no cierra el juego.
+
+0.9.2-alfa - SOMBRAS DE PAREDES FUERA DE PANTALLA, CERO DIBUJOS SALTADOS EN LAS REPETICIONES Y CUALQUIER COMBATE A DEMANDA.
+- Se respeta el ajuste de profundidad: las paredes y techos invisibles de cada habitacion vuelven a proyectar
+  sombras, asi que los interiores dejan de salir quemados (comprobado contra el juego original).
+- Los pipelines grabados en una sesion anterior se construyen por adelantado aunque el juego vuelva a cargar el mismo
+  sombreado en otra direccion: 0 dibujos saltados en la segunda ejecucion (22 en una totalmente fria).
+- Las llamadas NVN que el renderizador ignora se anotan la primera vez que el juego las usa.
+- Orden de prueba nueva que arranca cualquiera de los 1.250 combates del juego, mas un recorrido que los fotografia.
+
+0.9.1-alfa - LUZ AMBIENTAL CORREGIDA EN TODAS LAS ZONAS Y UN RECORRIDO AUTOMATICO DE TODO EL JUEGO.
+- Los volumenes de sonda de luz de cada zona se leian con una disposicion de bloques equivocada: la luz ambiental ya
+  es correcta (comprobado contra el juego original).
+- Las texturas que el juego destruye mientras siguen registradas ya no dejan referencias colgando.
+- Ordenes de prueba nuevas que saltan a cualquier zona a traves del gestor de escenas del propio juego, fijan
+  variables de la historia y llevan a Mario a un punto.
+- El recorrido de las 313 zonas va a 30 fps constantes; 294 cargan bien y 19 necesitan un companero que falta en la
+  partida de prueba.
+- Los informes de cierre nombran ahora el guion del juego que estaba en marcha.
+
+0.9.0-alfa - PRECALENTAMIENTO DE SOMBRADOS POR CONTENIDO (PMP3): SIN TIRONES DE PRIMER USO EN LAS REPETICIONES.
+- La tabla de precalentamiento se indexa por una huella de 64 bits del contenido de cada etapa de sombreado (codigo
+  invitado hasta const_offset mas sus datos de constantes), calculada una vez en SetShaders, en vez de por
+  direcciones de codigo. Los cambios de orden de carga ya no producen cientos de traducciones "translate failed"
+  basura, y la tabla funciona entre maquinas. Coste medido: ~6.000 huellas en 4,7 ms (presupuesto de 150 ms).
+- El nuevo formato de cache PMP3 en cache/pipe_keys3.bin registra variantes de programa {h_vs, h_fs, vkey, fkey} y
+  pipelines {..., PipeKey sin el puntero}, anadidas al compilar y construir con deduplicacion por hash; el formato
+  viejo pipe_keys.bin se ignora y ya no se escribe.
+- SetShaders lanza un gancho que materializa las variantes grabadas y encola su traduccion justo al registrarse
+  (durante las pantallas de carga, en una cola de baja prioridad), y construye cada pipeline grabado en cuanto su
+  programa esta listo. Una segunda ejecucion con la tabla grabada muestra 0 saltos "program compiling" y 0
+  "translate failed" (antes 491 y 423 por sesion).
+- El trabajo que pide un dibujo siempre va antes del precalentamiento: colas alta/baja separadas en los hilos de
+  trabajo y en el traductor.
+- Los programas compilados liberan su texto GLSL y su SPIR-V (unos 190 KB por etapa cada uno); los volcados de
+  pipelines atascados recuperan el SPIR-V de cache/spirv. El registro de la sesion gana una linea de estado [prewarm]
+  cada 10 s y contadores acumulados de saltos "compiling" en la linea [vk] de 60 s.
+- Arranque frio con una sal de sombreados nueva (caches del controlador invalidadas): 719 saltos de programa y 1.803
+  de pipeline sin la tabla, frente a 0 y 184 con ella; el resto son unos dos tercios de fotograma por pipeline nuevo
+  dentro del presupuesto de espera de 6 ms por fotograma.
+
+0.8.10-alfa - EL RITMO DE FOTOGRAMAS CORREGIDO: NADA DE VSYNC PERDIDOS EN LOS FOTOGRAMAS PESADOS.
+- Los fotogramas pesados esperaban dos vsync de mas porque el retraso se media contra el vsync del fotograma
+  anterior; el objetivo es ahora ese vsync mas el intervalo.
+- La presentacion duerme hasta el instante exacto del vsync en vez de empujarse a saltos de 2 ms.
+- Ciudad Toad, la vista mas pesada con unos 1.400 dibujos por fotograma, pasa de 22,9 a 30,0 fps constantes.
+- Herramientas de rendimiento nuevas que miden el ritmo de fotogramas y perfilan los hilos del juego por muestreo.
+
+0.8.9-alfa - EL CAMBIO DE CONTEXTO DE FIBRAS EMULADO CON FIBRAS DEL ANFITRION.
+- El despachador de fibras del juego se emula ahora por direccion con fibras reales de Windows, asi que el codigo
+  del juego basado en fibras corre en el anfitrion.
+- Cada hilo del anfitrion guarda su identidad de fibra en almacenamiento local del hilo, igual que la semantica de
+  cambio de la consola.
+- Incluye una autoprueba que hace 200 cambios hilo-a-fibra con las llamadas de fibra del propio SDK de la consola.
+
+0.8.8-alfa - EL PRIMER COMBATE DESBLOQUEADO: TABLAS DE SALTO RESUELTAS AL COMPILAR.
+- Las instrucciones switch del codigo de combate se resuelven ahora en el generador de codigo, corrigiendo un cierre
+  fatal "no function" al empezar un combate.
+- La deteccion de saltos calculados ya no tropieza con instrucciones SIMD, de almacenamiento o de comparacion, y las
+  paginas de tabla sin mapa se rellenan al vuelo.
+- Las dieciseis tablas de salto del combate resuelven cada una sus ocho destinos.
+- Las regresiones automaticas usan una raiz de datos aislada, asi que las pruebas no tocan la partida guardada.
+
+0.8.7-alfa - FUGA EN LA TRADUCCION DE SOMBRADOS CORREGIDA Y REINTENTOS SIN ATASCOS LARGOS.
+- Los reintentos de traduccion de sombreados filtraban unos 30 MB por minuto de juego; la traduccion anterior se
+  libera antes de reintentar.
+- Los sombreados que faltan se reintentan en cuanto aparece su codigo (comprobado en cada fotograma) en vez de tras
+  esperas de hasta ocho segundos.
+- Los fallos reales de traduccion se anotan una vez por programa con un volcado, y no miles de lineas de error
+  repetidas por fotograma.
+- El cabeceo, giro y alabeo que manda el mando llegan ahora en el orden de ejes que el juego espera.
+
+0.8.6-alfa - LOS DATOS DE SEIS EJES LLEGAN POR FIN AL JUEGO.
+- La causa raiz del control por movimiento muerto: el reloj del sensor nunca se inyectaba, asi que el juego recibia
+  cero muestras; los brazos por movimiento funcionan ahora.
+- El mando se presenta siempre como FullKey con solo los mangos de sensor reales conectados, asi que el juego lee el
+  estilo activo.
+- Los ejes de velocidad angular se reordenan para cuadrar con la convencion cabeceo-giro-alabeo del juego.
+- Anade un gesto en vivo de sacudida y registro del sensor de una linea por segundo.
+
+0.8.5-alfa - ESTADO DE SEIS EJES RECONSTRUIDO; MEMORIA TRANSITORIA RECORTADA.
+- Reconstruida la disposicion de muestras de seis ejes al tamano y orden de campos que el juego espera, incluida la
+  senal de conectado que el juego exige antes de leer el movimiento.
+- Las muestras llegan de la mas nueva a la mas vieja a hasta 200 Hz, con angulos en vueltas y giroscopio en grados
+  por segundo.
+- Ordenes en vivo nuevas que aprietan botones, sticks e inclinacion a la vez y sueltan todo al salir.
+- Los trozos de memoria transitoria de las cargas de zona se reciclan: el anillo baja de un pico de 2,8 GB a 256 MB.
+- Fallo conocido: el juego seguia recibiendo cero muestras porque el reloj del sensor no se alimentaba; corregido en
+  la 0.8.6.
+
+0.8.4-alfa - PANTALLA NEGRA CORREGIDA: SUBIDAS DE TEXTURAS SIN PRESUPUESTO Y EN PARALELO.
+- Quitado el presupuesto de subida por fotograma que dejaba pasar hambre a las subidas de texturas y la pantalla
+  negra desde el titulo.
+- Las subidas de texturas van en ocho hilos con decodificacion ASTC por filas, unas 4,6 veces mas rapido; la carga
+  mayor baja a menos de un segundo.
+- Se anade una regla permanente: nada dibuja con una textura cuya primera subida no se haya terminado.
+
+0.8.3-alfa - TECHO DE MEMORIA DE TEXTURAS Y RITMO DE SUBIDA.
+- Las texturas se techan a 3 GB: las imagenes menos usadas se expulsan y se vuelven a crear de forma transparente al
+  reutilizarlas, asi que la memoria deja de subir en sesiones largas.
+- Las subidas de texturas tienen un presupuesto de 4 ms por fotograma; las que no caben se aplazan al siguiente
+  dibujo que las use.
+- Fallo conocido: el presupuesto dejaba pantalla negra desde el titulo porque las primeras subidas no ocurrian
+  nunca; corregido en la 0.8.4.
+- Linea periodica del registro nueva que sigue la memoria, las texturas vivas y las caches de sombreados.
+
+0.8.2-alfa - EMULACION DEL SENSOR DE SEIS EJES (GIROSCOPIO) EN HID.
+- Implementa las llamadas de seis ejes que el tutorial del juego necesita: mangos, arrancar y parar, modo deriva y
+  consultas de estado a unos 200 Hz.
+- Las fuentes de entrada son configurables: los sensores de un mando real, el stick derecho inclinado como reserva,
+  o un perfil plano.
+- Anade ordenes en vivo de inclinacion y movimiento del stick derecho, sobre los ganchos de control que ya habia.
+
+0.8.1-alfa - FIN DEL FLOOD DE SOMBRADOS DE PROGRAMAS SIN CARGAR.
+- Los programas traducidos antes de que el juego cargue su codigo ya no fallan para siempre; se quedan pendientes y
+  se reintentan al dibujar.
+- Un fallo solo cuenta cuando el codigo no cambio entre intentos, y entonces se anota una vez por programa.
+- Devuelve el dibujo limpio donde cientos de miles de lineas de error y dibujos saltados llenaban cada fotograma.
+
+0.8.0-alfa - LECTURAS DE ARCHIVO MAS RAPIDAS Y CACHE DE CLAVES DE SOMBRADOS RECONSTRUIDA.
+- Las lecturas que el juego hace mientras carga van por las instrucciones AES del procesador en x86, con una
+  autocomprobacion al arrancar: las lecturas de carga aceleran unas diez veces, hasta 1 GB/s aproximadamente.
+- La cache de claves de sombreados anota las entradas exactamente como se las pasa el juego (formato nuevo), asi que
+  los sombreados en cache se encuentran en vez de retraducirse.
+- Los programas cuyo codigo aun no esta residente se reintentan en rondas pequenas con presupuesto; los arranques
+  frios pasan de 1.421 dibujos saltados a 96.
+- Un anillo experimental de canal lateral de audio va incluido pero desactivado por defecto.
+
+0.7.0-alfa - CALENTAMIENTO DE PIPELINES AL ARRANCAR: MUCHOS MENOS DIBUJOS SALTADOS EN LA PRIMERA VISITA.
+- Los sombreados y pipelines terminados anotan sus claves de entrada, y un hilo en segundo plano los retraduce al
+  arrancar desde la memoria del propio juego.
+- Un arranque frio salta ahora 105 dibujos en vez de 1.421; la carga de Ciudad Toad baja de 554 a unos 3.
+- Un dibujo cuyo pipeline sigue construyendose espera hasta 15 ms antes de saltarse.
+
+0.6.0-alfa - CONTROL EN VIVO: ENTRADA CON GUION Y CAPTURAS MIENTRAS EL JUEGO CORRE.
+- Un hilo de control en vivo lee archivos de ordenes simples durante el juego: apretar botones, mover sticks,
+  esperar, tomar capturas y marcar o terminar la sesion.
+- Una herramienta companera en Python maneja sesiones completas con informe de FPS y apagado limpio.
+- Situada donde el juego escribe su partida; las lecturas y escrituras de partida ahora se anotan.
+
+0.5.5-alfa - OBJETIVO DE RENDIMIENTO CONSEGUIDO EN LA CIUDAD; SERVICIO DE AUDIO APARCADO.
+- El juego en la ciudad sostiene 30 fps con un peor fotograma de 36 ms y sin tirones de mas de 40 ms; las primeras
+  subidas de texturas se saltan el resumen completo.
+- El progreso de la historia llega a la primera ciudad y a la primera cueva sin un solo error fatal.
+- Anade un servicio de audio Opus; aparcado cuando la medicion mostro que el juego lo ignora y el audio funciona sin
+  el.
+
+0.5.4-alfa - MEDICION HONESTA DE FOTOGRAMAS Y DIAGNOSTICO DEL TINTE DE COLOR.
+- La medicion del tiempo de fotograma ya no cuenta el guardado de capturas (unos 320 ms) como un fotograma: el peor
+  fotograma baja de 356 a 37 ms.
+- Los tirones que quedan se concentran en la carga de cambio de escena, gastados en lecturas de disco y pipelines
+  nuevos.
+- El tinte oscuro queda diagnosticado: las sondas de entorno traen irradiancia azul cielo de los datos del propio
+  juego, y la mascara de luz funciona como esta disenada.
+
+0.5.3-alfa - INSTRUCCION LEA DE SOMBRADOS CORREGIDA: CERO DIBUJOS SALTADOS.
+- Corregida la decodificacion de LEA, cuya forma de registro nunca casaba y fallaba como codigo de operacion
+  desconocido; todas las formas de direccionamiento traducen, con acarreo.
+- El censo de sombreados pasa 3.391 de 3.391 programas, y la ciudad dibuja con cero saltos, antes 60 programas
+  fallidos por segundo.
+- Registro de depuracion nuevo que vuelca formato, tamano y swizzle de cada textura que usa un fotograma.
+
+0.5.2-alfa - LOS POOLS DE LA GPU FUERA DEL MONTON IMPORTADOS: EL MUNDO SE ILUMINA.
+- Los pools de memoria del juego fuera del monton principal se importan a Vulkan como memoria del anfitrion sin
+  copia, asi que el computo de iluminacion y los datos de vertices leen contenido real.
+- La pantalla negra en la ciudad baja del 84,5 % al 0,8 % a 30 fps constantes.
+- Los buffers de vertices e indices se leen en su sitio en vez de copiarse en cada dibujo.
+
+0.5.1-alfa - LOS SOMBRADOS DE COMPUTO GANAN SUBGRUPOS, ATOMICOS Y BARRERAS.
+- Implementa las intrinsecas de subgrupo (identificador de carril, mascaras de votacion, voto, mezcla) con un
+  subgrupo forzado de 32 carriles para los sombreados de computo que las necesitan.
+- Anade carga/almacenamiento en memoria compartida y operaciones atomicas mas barreras, usadas por el sombreado de
+  computo de iluminacion.
+- Diagnosticado por que las luces seguian leyendo cero: los pools del juego viven fuera del monton importado
+  (corregido en la 0.5.2).
+
+0.5.0-alfa - LA ESCENA SE HACE VISIBLE: COORDENADAS DE IMAGENES DE ALMACENAMIENTO CORREGIDAS.
+- Las coordenadas de las imagenes de almacenamiento se redondeaban a cero, apilando cada escritura en un pixel y
+  dejando la pantalla negra; el mundo por fin se dibuja.
+- Anade cobertura de instrucciones de sombreado: LEA de registro e inmediato, IADD3 inmediato y recoleccion de
+  texturas.
+- Las imagenes de almacenamiento dibujan siempre a escala nativa, y los volcados de pase de render capturan el
+  objetivo correcto.
+
+0.4.3-alfa - TABLAS DE RAMA INDIRECTA RESUELTAS: NADA DE COMPILACIONES DE MAS DE UN MINUTO.
+- Las ramas indirectas de los sombreados leen ahora sus tablas de salto de los datos de constantes y emiten ramas
+  directas en vez de un bucle de despacho generico.
+- Las construcciones de pipeline que tardaban mas de 100 segundos en el controlador de la GPU acaban en unos 2 ms.
+- Si una tabla o un patron de instruccion no casa, la traduccion falla con seguridad en vez de adivinar.
+
+0.4.2-alfa - ARREGLO DE BUCLE RETIRADO; HERRAMIENTAS DE CACHE DE PIPELINES.
+- Quitado el arreglo de bucle del traductor de sombreados: el culpable real era el branching indirecto, resuelto en
+  la version siguiente.
+- Los experimentos de cache de pipelines pueden correr frios sin borrar la cache buena, y las compilaciones frias
+  usan una sal de cache.
+- La cache de pipelines se guarda de forma periodica y atomica, asi que un cierre conserva datos validos.
+
+0.4.1-alfa - CIERRE DEL MENU CORREGIDO: DEVOLUCIONES ESCRITAS A MANO RECONOCIDAS.
+- El generador trata ahora una rama desnuda al registro de enlace como una devolucion de funcion, corrigiendo un
+  cierre fatal al abrir el menu +.
+- La unica rama al estilo longjmp del SDK conserva su comportamiento de despacho.
+- Comprobado en el juego: el selector de usuarios pasa con cero errores fatales.
+
+0.4.0-alfa - PANTALLA DE TITULO EN 3D COMPLETA; APPLETS DEL SISTEMA EMULADOS.
+- Emula los applets del sistema en los que el juego se bloquea (selector de usuarios, soporte de mandos, paginas
+  HTML sin conexion), desbloqueando el menu.
+- El titulo completo se dibuja en 3D a 30 fps: castillo, plaza, personajes y logotipo.
+- Un vigilante vuelca el codigo fuente de sombreados de los pipelines atascados compilando, y los errores fatales
+  incluyen una traza de llamadas del lado invitado.
+- Herramienta de censo de sombreados nueva que cataloga los fallos de traduccion de los archivos de sombreados del
+  juego.
+
+0.3.5-alfa - LIMPIEZA DEL RITMO DE FOTOGRAMAS.
+- Corregido el techo del ritmo para que un fotograma atrasado se presente de inmediato en vez de acumular deuda de
+  espera.
+- El truco prestado de 30/60 fps va desactivado por defecto: el juego fija su propio intervalo a traves de NVN, y
+  los tiempos falsificados solo lo confundian.
+
+0.3.4-alfa - LA PELICULA DE ENTRADA ACABA Y EL JUEGO SIGUE.
+- La pelicula senala ahora bien el fin del flujo; un cero hacia que el decodificador reintentara para siempre con su
+  cerrojo puesto, congelando el ultimo fotograma.
+- Corregidas las fugas de desmontaje alrededor de los buffers de E/S y los paquetes de la pelicula.
+- Las capturas de prueba caen ahora en carpetas por ejecucion con hojas de contactos automaticas.
+
+0.3.3-alfa - LA PELICULA DE ENTRADA SE VE.
+- Corregida la busqueda de posicion en el flujo en memoria: una consulta de tamano se tomaba por un cambio de
+  posicion, corrompiendo los paquetes de video; los paquetes del juego y de archivo casan ahora byte a byte.
+- El decodificador de video va de un solo hilo para evitar un interbloqueo de dos paquetes con la alimentacion del
+  juego.
+- La pelicula de apertura se dibuja en pantalla por primera vez.
+
+0.3.2-alfa - CARGA Y ALMACENAMIENTO DE IMAGENES DE SOMBRADOS CONECTADOS A VULKAN.
+- Implementa carga y almacenamiento de imagenes en el traductor de sombreados, con enlaces de imagenes de
+  almacenamiento de Vulkan y mangos resueltos por un escaneo hacia atras que falla con seguridad.
+- Las vistas de almacenamiento usan formatos no sRGB, y las escrituras de imagen marcan las texturas como de la GPU
+  para que no se vuelvan a subir como ceros.
+- Comprobado en el juego que el computo de iluminacion enlaza sus imagenes en cada fotograma; la pantalla negra se
+  reduce al primer pase de color.
+
+0.3.1-alfa - MAS INSTRUCCIONES DE SOMBRADOS Y RITMO DE 30 FPS DE VERDAD.
+- Anade recoleccion de texturas con desplazamientos, carga/almacenamiento compartido y atomicos de memoria
+  compartida, quitando otra clase de traducciones de sombreados fallidas.
+- El juego espera ahora su propio intervalo de vsync: 30 fps reales en vez de ir ocho veces demasiado rapido.
+- El fuzzing destapa tres fallos latentes del traductor (desbordamiento de buffer, lectura fuera de limites y una
+  devolucion que faltaba), todos corregidos con guardas.
+
+0.3.0-alfa - EL PRIMER FOTOGRAMA EN PANTALLA.
+- El tamano del bufer de trabajo del renderizador de audio se calcula de la peticion del juego en vez de unos 16 MiB
+  fijos, dejando que su monton de sonido reserve.
+- La fuente de datos de la pelicula de entrada se lee del bufer de memoria del juego en vez de una ruta de archivo.
+- Hito alcanzado: miles de fotogramas presentados sin errores fatales; el color y el ritmo seguian rotos en este
+  punto.
+
+0.2.1-alfa - MAPEO DE MEMORIA FISICA POR PAGINAS.
+- El mapeo y desmapeo de memoria fisica funciona por paginas de 4 KiB: remapear rangos que se solapan conserva los
+  datos escritos, y las paginas liberadas vuelven a cero como en la consola.
+- Los diagnosticos del monton emparejan asignaciones con su camino de liberacion, revelando que bloques siguen vivos
+  cuando la asignacion de sonido falla.
+- Identificado el fallo temprano: la pelicula de entrada retiene mas de 200 MiB, por encima del presupuesto propio
+  de 256 MiB del monton del juego.
+
+0.2.0-alfa - MAPA DE MEMORIA INVITADO RECONSTRUIDO; ARRANQUE LIMPIO SIN ARREGLOS TEMPORALES.
+- El mapa de direcciones invitado se replantea de modo que cada puntero cabe en los 39 bits de los descriptores IPC,
+  corrigiendo el cuelgue de arranque en la raiz.
+- Todos los parches de sintoma de versiones anteriores se quitan; la fusion de rangos de memoria, las consultas y
+  las reservas cuadran con el comportamiento de la consola.
+- Una herramienta de pruebas nueva lanza el juego sin cabeza con registros y capturas; el arranque termina con cero
+  errores fatales.
+
+0.1.5-alfa - CUELGUE DE ARRANQUE DIAGNOSTICADO: EVENTOS DE LUZ SIN SENALAR.
+- Confirma que todas las importaciones clave del sistema resuelven a codigo real del SDK de la consola y no a
+  reservas nulas.
+- Causa raiz del cuelgue de arranque: los eventos de luz nunca se senalan porque los servicios del sistema de los
+  que dependen no existen en PC.
+- Un pulso diagnostico temporal deja al juego llegar a la carga de sombreados antes de toparse con el siguiente
+  problema.
+
+0.1.4-alfa - HERRAMIENTAS DE DIAGNOSTICO: VIGILANTE Y TRAZAS.
+- Anade diagnosticos opcionales: un vigilante de hilos que vuelca los hilos atascados, trazas de arbitro, IPC y E/S
+  de archivos, registro de excepciones y perfilado de funciones en Windows.
+- Sin cambio de comportamiento salvo que se activen los interruptores nuevos.
+
+0.1.3-alfa - LAS LECTURAS DE ROMFS FUERA DE LA VENTANA INVITADA.
+- Las lecturas de archivos usan buffers fuera de la ventana de direcciones invitada, corrigiendo fallos de lectura
+  al arrancar que se presentaban como error 998 de Windows.
+- El arranque pasa de las lecturas que antes fallaban.
+
+0.1.2-alfa - EL ARRANQUE LLEGA A LA CAPA GRAFICA.
+- El arranque corre ahora por la inicializacion del sistema hasta la pila grafica: la llamada de inicio recibe sus
+  cuatro argumentos completos.
+- Un mapa de memoria invitada se traza para el gestor de memoria virtual del juego.
+
+0.1.1-alfa - EL MAPEO DE MEMORIA FISICA YA NO BORRA LA MEMORIA.
+- Mapear memoria fisica ya no pone a cero el rango, corrigiendo un aborto temprano en la cache de datos de archivos
+  del juego.
+- El arranque pasa la inicializacion de la cache que antes abortaba.
+
+0.1.0-alfa - PRIMERA TRADUCCION COMPLETA Y EJECUTABLE ENLAZADO.
+- El codigo del juego esta traducido entero por primera vez: 763 trozos generados, compilados y enlazados en un
+  ejecutable que arranca con Vulkan.
+- La generacion de codigo itera hasta un punto fijo, y todos los ganchos de parche se comprueban contra el codigo
+  original del juego (10/10).
+
+0.0.1-alfa - ARRANQUE DEL PROYECTO.
+- Repositorio montado sobre el proyecto base de recompilacion, con los metadatos de compilacion adaptados a este
+  juego.
+- El contenido del juego extraido localmente y un inventario de huecos escrito para planificar el port.

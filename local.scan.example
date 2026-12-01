@@ -1,0 +1,8 @@
+# tools/scan_package.sh reads local.scan: one regex per line, everything that must never
+# appear in a package of this machine. Copy this file to local.scan and fill it in;
+# local.scan is not tracked (see .gitignore), the public tree carries no one's names.
+# Generic patterns (C:\Users, @gmail, prod.keys, ...) are in the tool itself.
+# Examples:
+# YOUR-ACCOUNT
+# YOUR-MACHINE
+# YOUR-CODE-OR-NOTES-FOLDER

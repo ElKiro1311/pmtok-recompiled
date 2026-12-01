@@ -1,0 +1,13 @@
+; What the game code library (eowgame.dll) imports from pmtok-recomp.exe: RT_API in runtime/cpu.h.
+LIBRARY pmtok-recomp.exe
+EXPORTS
+    rt_dispatch
+    rt_svc
+    rt_brk
+    rt_udf
+    rt_ticks
+    rt_res_scale
+    fnprof_hit
+    g_fnprof DATA
+    eow_check
+    eow_wp DATA

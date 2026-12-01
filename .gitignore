@@ -1,0 +1,76 @@
+# ---- Game files: never committed. The app takes the player's own already-extracted copy.
+# safety net: containers, executables and anything that could hold game content or keys
+*.xci
+*.nsp
+*.nsz
+*.xcz
+*.nca
+*.ncz
+*.nso
+*.nro
+*.npdm
+*.keys
+prod.keys
+title.keys
+dev.keys
+# the player's extracted game files (exefs, romfs) and the code generated from them
+extracted/
+input/
+generated/
+generated-*/
+# descriptors and images remain private even if moved out of extracted/
+romfs.src
+romfs.bin
+# Nintendo fonts (users import their own; only the README ships)
+/fonts/*
+!/fonts/README.md
+# game asset formats, in case one is ever copied out of extracted/ for a test
+*.bfres
+*.bntx
+*.bfsha
+*.bfstm
+*.bfwav
+*.bffnt
+*.bfttf
+*.msbt
+*.sarc
+*.zs
+# ---- build output, caches, saves and settings
+build*/
+*.o
+*.so
+*.dll
+*.exe
+*.dylib
+/cache/
+save/
+# the runtime-written settings, log and test hooks (data folder = repository root in a checkout)
+/pmtok-recomp.ini
+/pmtok-recomp.log
+/env.txt
+# ---- tools and Python environments (machine-specific)
+tools/venv/
+venv/
+__pycache__/
+.DS_Store
+# ---- Android build output and local settings (if ported)
+android/local.properties
+android/keystore.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# logs of the builds
+/*.log
+# personal patterns for tools/scan_package.sh (see local.scan.example; never in the repository)
+local.scan
+# ---- leftovers that live on disk but not in the repository
+# ImGui's upstream examples tree (not compiled by the Makefile: it uses imgui/*.cpp and backends/)
+third_party/imgui/examples/
+# one-off probes kept locally
+_pruebas_viejas/
