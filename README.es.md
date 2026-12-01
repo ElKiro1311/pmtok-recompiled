@@ -151,9 +151,11 @@ las reglas para contribuir.
   (para el ensamblador VP9 de FFmpeg). Documentación: [Switchbrew](https://switchbrew.org) y
   [envytools](https://github.com/envytools/envytools).
 
-El paquete de la versión lleva cada una con su licencia en `licenses/`, y el código de las partes LGPL (FFmpeg) al
-lado, como lista `LICENSES.txt`. Licencia MIT para el código propio (ver [LICENSE](LICENSE)). *Paper Mario* y todo lo
-del juego son de Nintendo e Intelligent Systems; este es un proyecto de aficionados sin relación con ellos.
+El paquete de la versión lleva cada una con su licencia en `licenses/`, como lista `LICENSES.txt`, y el código de las
+partes (L)GPL (FFmpeg, Unicorn, libiconv y el runtime de GCC) va adjunto a cada versión publicada. Licencia MIT para
+el código propio (ver [LICENSE](LICENSE)); los componentes de `third_party/` conservan sus propias licencias. No
+cubre nada de Nintendo: *Paper Mario* y todo lo del juego son de Nintendo e Intelligent Systems; este es un proyecto
+de aficionados sin relación con ellos.
 
 ## Fallos y sugerencias
 

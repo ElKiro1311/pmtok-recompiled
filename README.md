@@ -145,9 +145,11 @@ for contributions.
   [nasm](https://www.nasm.us) (for FFmpeg's VP9 assembly). Documentation:
   [Switchbrew](https://switchbrew.org) and [envytools](https://github.com/envytools/envytools).
 
-The release package carries each of them with its license in `licenses/`, and the source of the LGPL parts (FFmpeg)
-next to it, as `LICENSES.txt` lists. MIT license for the project's own code (see [LICENSE](LICENSE)). *Paper Mario* and
-everything in the game belong to Nintendo and Intelligent Systems; this is a fan project, not affiliated with them.
+The release package carries each of them with its license in `licenses/`, as `LICENSES.txt` lists, and the source of
+the (L)GPL parts (FFmpeg, Unicorn, libiconv and GCC's runtime) is attached to every release. MIT license for the
+project's own code (see [LICENSE](LICENSE)); the components in `third_party/` keep their own licenses. It covers none
+of Nintendo's property: *Paper Mario* and everything in the game belong to Nintendo and Intelligent Systems; this is a
+fan project, not affiliated with them.
 
 ## Bugs and suggestions
 
