@@ -2,6 +2,8 @@
 
 [English](README.md) · **Español**
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 Port no oficial de **Paper Mario: The Origami King** (Nintendo Switch, 2020, versión 1.0.0) a **Windows** mediante
 recompilación estática: el programa del juego se traduce a C, se compila para el procesador de tu PC y se ejecuta
 sobre el entorno de [LAS Recomp](https://github.com/peiikai/LASRecomp) (servicios del sistema, núcleo y NVN → Vulkan).
@@ -30,7 +32,7 @@ mismo en inglés, y en [`docs/RELEASES.md`](docs/RELEASES.md) de qué se hizo ca
 
 ## Jugar
 
-**El paquete de la versión.** Descarga `PMTOK-Recomp-<versión>-windows-x64.zip` de la
+**El paquete de la versión.** Descarga `PMTOK-Recomp-<versión>-Windows-x64.zip` de la
 [última versión](https://github.com/ElKiro1311/pmtok-recompiled/releases/latest) y descomprímelo donde puedas
 escribir (no en Archivos de programa). Haz doble clic en **`play.cmd`**: abre la pantalla de inicio, donde eliges la
 carpeta con tu juego ya extraído. La primera vez compila el código del juego para tu PC, una sola vez: unos 4-5
@@ -42,6 +44,9 @@ tarjeta gráfica con Vulkan 1.3.
 `play-with-options.cmd` arranca el juego directamente una vez preparados los archivos. Solo hay que darle las
 **carpetas `exefs` y `romfs` de la versión 1.0.0** (o la carpeta que las contiene); un `romfs.bin` suelto también
 vale.
+
+**Con RecompLauncher.** O instálalo con RecompLauncher: descarga la versión, pide esa misma carpeta ya extraída y
+compila el código del juego por ti.
 
 **Desde el código.** Ver [Compilar](#compilar).
 

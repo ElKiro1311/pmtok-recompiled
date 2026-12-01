@@ -61,6 +61,14 @@ works in a neutral folder, `ZIG_WORK` (default `C:/pmtok-build`), because zig ba
 folder and of its cache into the runtime libraries it builds, and no build-machine layout belongs inside the
 shipped files. It needs no spaces and nothing from this tree; the output (`build/zig-slim`) may stay where it is.
 
+The package carries `recomplauncher.json` at its top, next to `pmtok-recomp.exe`: it is what RecompLauncher reads to
+set the game up, start it and show its settings, and `tools/release.py` refuses a package whose copy differs from the
+repository's. Its setup step is `pmtok-recomp.exe --prepare --game=<folder>`, the start screen's own work with no
+window: progress as `progress <0..1> <text>` lines on stdout, `progress 1 Already built` in seconds when the build is
+current, and the reason in words a player understands as its last line when it fails (run it with
+`RECOMPLAUNCHER_DATA=<folder>` to keep the game's files there). Its `start` is `pmtok-recomp.exe --play <data>/extracted`,
+which exits with 3 and a message when the game files or their code are missing.
+
 ## Building (macOS, Linux, Android)
 
 * **macOS**: `tools/build_deps_macos.sh` once, then `make -j8`; `make app` produces the self-contained `.app`

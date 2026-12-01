@@ -142,7 +142,7 @@ def archive(v):
         os.remove(src)
         sys.exit("game-like files in the source archive: %s" % bad[:5])
     dist = os.path.join(ROOT, "build", "dist")
-    zips = sorted(glob.glob(os.path.join(dist, "PMTOK-Recomp-*-windows-x64.zip"))) if os.path.isdir(dist) else []
+    zips = sorted(glob.glob(os.path.join(dist, "PMTOK-Recomp-*-Windows-x64.zip"))) if os.path.isdir(dist) else []
     if not zips:
         sys.exit("no player package in build/dist: run make dist first")
     pkg = zips[-1]  # (the player package's exe is the release's exe: the dev build of build/pmtok-recomp.exe
@@ -152,6 +152,13 @@ def archive(v):
         members = [n for n in z.namelist() if n.split("/")[-1] == "pmtok-recomp.exe"]
         if len(members) != 1:
             sys.exit("the player package has no single pmtok-recomp.exe: %s" % members)
+        # recomplauncher.json ships at the top of the package, next to the executable: it has to be the one in the
+        # repository, or players get a manifest that doesn't match this build
+        man = [n for n in z.namelist() if n.split("/")[-1] == "recomplauncher.json"]
+        if len(man) != 1:
+            sys.exit("the player package has no single recomplauncher.json: %s" % man)
+        if hashlib.sha256(z.read(man[0])).hexdigest() != sha(os.path.join(ROOT, "recomplauncher.json")):
+            sys.exit("the player package's recomplauncher.json is not the repository's: run make dist again")
         want = hashlib.sha256(z.read(members[0])).hexdigest()
         with open(os.path.join(folder, "pmtok-recomp.exe"), "wb") as f:
             f.write(z.read(members[0]))

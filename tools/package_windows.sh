@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/package_windows.sh — the player package for 64-bit Windows: build/dist/PMTOK-Recomp-<version>-windows-x64.zip
+# tools/package_windows.sh — the player package for 64-bit Windows: build/dist/PMTOK-Recomp-<version>-Windows-x64.zip
 # and its sha256. `make dist` calls it with the game code's flags (GENFLAGS) so zig's slim runtime matches them.
 #
 # What goes inside (nothing of the game: the code is built on the player's PC from their own extracted copy):
@@ -12,6 +12,7 @@
 #   zig/                          the compiler the start screen builds the game code with (slim, tools/zig_slim.sh)
 #   pmtok-recomp.dll.a            the executable's import library, which the game code links against
 #   play.cmd, play-with-options.cmd, README-installed.txt/.es.txt, LICENSE, LICENSES.txt, licenses/
+#   recomplauncher.json           how RecompLauncher sets the game up, starts it and shows its settings
 # The sources of the GPL/LGPL parts that go inside stay beside the zip, in build/dist/, as LICENSES.txt says.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,7 +22,7 @@ JOBS=${JOBS:-8}
 DIST=build/dist
 VER=$(head -n 1 CHANGELOG.es.txt | cut -d' ' -f1)
 [ -n "$VER" ] || { echo "package: no version on the first line of CHANGELOG.es.txt"; exit 1; }
-NAME=PMTOK-Recomp-$VER-windows-x64
+NAME=PMTOK-Recomp-$VER-Windows-x64
 STAGE=$DIST/$NAME
 MSYS2_ROOT=${MSYS2_ROOT:-C:/msys64}
 export PATH="$MSYS2_ROOT/ucrt64/bin:$MSYS2_ROOT/usr/bin:$PATH"
@@ -147,7 +148,7 @@ elif [ -f build/fflgpl/COPYING.LGPLv2.1 ]; then
 fi
 
 echo "== 8/8 launchers, readme and the list of licenses"
-cp play.cmd play-with-options.cmd README-installed.txt README-installed.es.txt LICENSE "$STAGE/"
+cp play.cmd play-with-options.cmd README-installed.txt README-installed.es.txt LICENSE recomplauncher.json "$STAGE/"
 VER="$VER" sh tools/licenses_txt.sh "$STAGE" > "$STAGE/LICENSES.txt"
 
 echo "== zip"

@@ -2,6 +2,8 @@
 
 **English** · [Español](README.es.md)
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 An unofficial port of **Paper Mario: The Origami King** (Nintendo Switch, 2020, version 1.0.0) to **Windows** through
 static recompilation: the game's program is translated to C, compiled for your PC's processor and runs on top of the
 [LAS Recomp](https://github.com/peiikai/LASRecomp) runtime (system services, kernel and NVN → Vulkan). It is not an
@@ -30,7 +32,7 @@ What changed in each version: [`CHANGELOG.md`](CHANGELOG.md) (English) and [`CHA
 
 ## Playing
 
-**The release package.** Download `PMTOK-Recomp-<version>-windows-x64.zip` from the
+**The release package.** Download `PMTOK-Recomp-<version>-Windows-x64.zip` from the
 [latest release](https://github.com/ElKiro1311/pmtok-recompiled/releases/latest) and unzip it anywhere you can write
 to (not Program Files). Double-click **`play.cmd`**: it opens the start screen, where you pick the folder with your
 extracted game files. The first time, it builds the game's code for your PC, once: about 4-5 minutes on a modern
@@ -40,6 +42,9 @@ minute per two threads less, so a 2015-vintage quad-core laptop takes around 15 
 
 `play-with-options.cmd` starts the game directly once the files are ready. You only need to give it the **`exefs` and
 `romfs` folders of version 1.0.0** (or the folder that holds them); a `romfs.bin` on its own works too.
+
+**With RecompLauncher.** Or install it with RecompLauncher: it downloads the release, asks for the same extracted
+folder and builds the game's code for you.
 
 **From source.** See [Building](#building).
 

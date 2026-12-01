@@ -1,0 +1,220 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "PMTOK Recomp",
+  "repo": "ElKiro1311/pmtok-recompiled",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your extracted copy of Paper Mario: The Origami King (Nintendo Switch, version 1.0.0 only): the folder with exefs and romfs.",
+      "role": "game",
+      "formats": [{ "type": "folder" }],
+      "check": { "nup_build_id": "bdd6dc7da7a69290b443db41243319d6" },
+      "optional": false
+    }
+  ],
+  "prepare": {
+    "program": ["pmtok-recomp.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Copying your game and building its code on this PC (about 5 minutes, once per version)",
+    "done": ["{data}/extracted/romfs.bin", "{data}/extracted/eowgame.dll"],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": ["pmtok-recomp.exe"],
+    "args": ["--play", "{data}/extracted"]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{data}/pmtok-recomp.ini" }]
+    }
+  ],
+  "saves": ["{data}/save"],
+  "folders": {
+    "game": [{ "path": "{data}/extracted" }],
+    "saves": [{ "path": "{data}/save" }],
+    "logs": [{ "path": "{data}" }],
+    "data": [{ "path": "{data}" }]
+  },
+  "exit_codes": {
+    "0": "ok",
+    "3": "The game's files or its code are missing from this installation: set the game up again on its page."
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.3" } }
+  },
+  "groups": [{ "id": "Advanced", "advanced": true }],
+  "settings": [
+    {
+      "id": "window_mode",
+      "label": "Window",
+      "group": "Display",
+      "choices": [
+        { "label": "Borderless", "set": { "fullscreen": "1" } },
+        { "label": "Windowed", "set": { "fullscreen": "0" } }
+      ],
+      "defaults": { "fullscreen": "1" }
+    },
+    {
+      "id": "resolution",
+      "label": "Internal resolution",
+      "group": "Display",
+      "help": "900 lines is the console's own. 1440p and 4K draw sharper and need a faster graphics card.",
+      "choices": [
+        { "label": "900p (console)", "set": { "scene_lines": "900" } },
+        { "label": "1440p", "set": { "scene_lines": "1440" } },
+        { "label": "2160p (4K)", "set": { "scene_lines": "2160" } }
+      ],
+      "defaults": { "scene_lines": "900" }
+    },
+    {
+      "id": "fps_limit",
+      "label": "Frame rate",
+      "group": "Display",
+      "help": "30 is the console's rate. Above it the picture is smoother and the game runs at the same speed.",
+      "choices": [
+        { "label": "30", "set": { "fps": "30" } },
+        { "label": "60", "set": { "fps": "60" } },
+        { "label": "90", "set": { "fps": "90" } },
+        { "label": "120", "set": { "fps": "120" } },
+        { "label": "144", "set": { "fps": "144" } },
+        { "label": "240", "set": { "fps": "240" } }
+      ],
+      "defaults": { "fps": "30" }
+    },
+    {
+      "id": "upscaler",
+      "label": "Upscaling",
+      "group": "Display",
+      "help": "FSR sharpens the picture as it is fitted to your screen, most of all below 4K.",
+      "choices": [
+        { "label": "Off", "set": { "upscaler": "bilinear" } },
+        { "label": "AMD FSR", "set": { "upscaler": "fsr1" } }
+      ],
+      "defaults": { "upscaler": "fsr1" }
+    },
+    {
+      "id": "antialias",
+      "label": "Anti-aliasing",
+      "group": "Display",
+      "choices": [
+        { "label": "Off", "set": { "antialias": "off" } },
+        { "label": "SMAA", "set": { "antialias": "smaa" } }
+      ],
+      "defaults": { "antialias": "off" }
+    },
+    {
+      "id": "show_fps",
+      "label": "Show FPS",
+      "group": "Display",
+      "choices": [
+        { "label": "Off", "set": { "show_fps": "0" } },
+        { "label": "On", "set": { "show_fps": "1" } }
+      ],
+      "defaults": { "show_fps": "0" }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Audio",
+      "slider": { "key": "volume", "min": 0.0, "max": 2.0, "step": 0.05, "format": "%.2f" },
+      "defaults": { "volume": "1.00" }
+    },
+    {
+      "id": "reverb",
+      "label": "Reverb",
+      "group": "Audio",
+      "choices": [
+        { "label": "Off", "set": { "reverb": "0" } },
+        { "label": "On", "set": { "reverb": "1" } }
+      ],
+      "defaults": { "reverb": "1" }
+    },
+    {
+      "id": "language",
+      "label": "Game language",
+      "group": "Game",
+      "help": "Auto: your system's language, as on the console.",
+      "choices": [
+        { "label": "Auto", "set": { "language": "auto" } },
+        { "label": "English (US)", "set": { "language": "en-US" } },
+        { "label": "English (UK)", "set": { "language": "en-GB" } },
+        { "label": "Spanish", "set": { "language": "es" } },
+        { "label": "Spanish (Latin America)", "set": { "language": "es-419" } },
+        { "label": "French", "set": { "language": "fr" } },
+        { "label": "French (Canada)", "set": { "language": "fr-CA" } },
+        { "label": "German", "set": { "language": "de" } },
+        { "label": "Italian", "set": { "language": "it" } },
+        { "label": "Dutch", "set": { "language": "nl" } },
+        { "label": "Portuguese (Brazil)", "set": { "language": "pt-BR" } },
+        { "label": "Russian", "set": { "language": "ru" } },
+        { "label": "Japanese", "set": { "language": "ja" } },
+        { "label": "Korean", "set": { "language": "ko" } },
+        { "label": "Chinese (Simplified)", "set": { "language": "zh-CN" } },
+        { "label": "Chinese (Traditional)", "set": { "language": "zh-TW" } }
+      ],
+      "defaults": { "language": "auto" }
+    },
+    {
+      "id": "ui_lang",
+      "label": "Menu language",
+      "group": "Game",
+      "help": "The program's own menus. The game's text is Game language.",
+      "choices": [
+        { "label": "Auto", "set": { "ui_lang": "auto" } },
+        { "label": "English", "set": { "ui_lang": "en" } },
+        { "label": "Spanish", "set": { "ui_lang": "es" } }
+      ],
+      "defaults": { "ui_lang": "auto" }
+    },
+    {
+      "id": "prompts",
+      "label": "Button icons",
+      "group": "Advanced",
+      "help": "Auto: the icons of the controller you use.",
+      "choices": [
+        { "label": "Auto", "set": { "prompts": "auto" } },
+        { "label": "Nintendo", "set": { "prompts": "nintendo" } },
+        { "label": "Xbox", "set": { "prompts": "xbox" } },
+        { "label": "PlayStation", "set": { "prompts": "playstation" } }
+      ],
+      "defaults": { "prompts": "auto" }
+    },
+    {
+      "id": "gyro",
+      "label": "Motion controls",
+      "group": "Advanced",
+      "help": "Where the arm-stretching motion comes from: the controller's sensors, the right stick, or nothing.",
+      "choices": [
+        { "label": "Auto", "set": { "gyro": "auto" } },
+        { "label": "Controller", "set": { "gyro": "pad" } },
+        { "label": "Right stick", "set": { "gyro": "stick" } },
+        { "label": "Off", "set": { "gyro": "off" } }
+      ],
+      "defaults": { "gyro": "auto" }
+    },
+    {
+      "id": "dpad_move",
+      "label": "D-pad moves",
+      "group": "Advanced",
+      "help": "The d-pad and the arrow keys walk, like the left stick.",
+      "choices": [
+        { "label": "Off", "set": { "dpad_move": "0" } },
+        { "label": "On", "set": { "dpad_move": "1" } }
+      ],
+      "defaults": { "dpad_move": "0" }
+    }
+  ],
+  "actions": [
+    { "id": "saves", "label": "Saves", "help": "Your save files (save/save_0).", "open": "saves" },
+    { "id": "logs", "label": "Logs", "help": "pmtok-recomp.log, for bug reports.", "open": "logs" },
+    {
+      "id": "shader_cache",
+      "label": "Shader cache",
+      "help": "Clears the shaders and pipelines built on this PC. They are built again while playing, so this only helps if graphics look wrong after a graphics driver update.",
+      "clear": "data/cache"
+    }
+  ]
+}
