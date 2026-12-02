@@ -9,6 +9,7 @@
 
 #include "gamelib.h"
 #include "paths.h"
+#include "romfs_build.h"
 #include "settings.h"
 #include "hle.h"
 #include "kernel.h"
@@ -267,9 +268,7 @@ int main(int argc, char **argv) {
         bool have_exefs = f != NULL;
         if (f) fclose(f);
         snprintf(p, sizeof p, "%s/romfs.bin", root);
-        f = fopen(p, "rb");
-        bool have_data = f != NULL;
-        if (f) fclose(f);
+        bool have_data = romfs_image_complete(p);  // (a whole image: one a cut left half written is not one)
         if (!have_exefs) {
             fprintf(stderr, "PMTOK Recomp: no game files in %s: set the game files up again.\n", root);
             return EXIT_NO_GAME_FILES;

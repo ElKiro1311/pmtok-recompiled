@@ -175,8 +175,8 @@ bool rt_resource(const char *name, const char *dev_rel, char *out, size_t n) {
 // ---- game files
 // What the setup (runtime/ui/launcher.mm) creates in extracted/: the copy of the files the player picked, the data
 // image built from romfs/ and the game code built from exefs/ (the last two are rebuilt, never read after a delete).
-static const char *const GAME_FILES[] = {"exefs", "romfs", "romfs.bin", GAMELIB_NAME, GAMELIB_NAME ".id", ".gamebuild",
-                                          ".prepare", ".DS_Store"};
+static const char *const GAME_FILES[] = {".prepare", ".copy-ok", "exefs", "romfs", "romfs.bin", "romfs.bin.part",
+                                         GAMELIB_NAME, GAMELIB_NAME ".id", ".gamebuild", ".DS_Store"};
 
 // game_dir must be <data root>/extracted, a real folder (a dev worktree's symlinked extracted/ is refused)
 static bool game_dir_ok(const char *game_dir) {

@@ -118,6 +118,54 @@ static uint64_t align16(uint64_t x) { return (x + 15) & ~15ull; }
 static void put32(uint8_t *p, uint32_t v) { memcpy(p, &v, 4); }
 static void put64(uint8_t *p, uint64_t v) { memcpy(p, &v, 8); }
 
+// Size of a file, without a 32-bit limit (a RomFS image is larger than that on Windows).
+static bool file_size(const char *path, uint64_t *out) {
+#ifdef _WIN32
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &a)) return false;
+    *out = ((uint64_t)a.nFileSizeHigh << 32) | a.nFileSizeLow;
+    return true;
+#else
+    struct stat st;
+    if (stat(path, &st) != 0) return false;
+    *out = (uint64_t)st.st_size;
+    return true;
+#endif
+}
+
+// The image only appears under its own name once it is whole (romfs_build writes <out>.part): a step killed half way
+// leaves the .part behind and the old name untouched, so no reader ever sees a short romfs.bin. Windows' rename()
+// refuses an existing destination.
+static bool replace_file(const char *from, const char *to) {
+#ifdef _WIN32
+    return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    return rename(from, to) == 0;
+#endif
+}
+
+bool romfs_image_complete(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    uint64_t hv[10];
+    // hv[0] is the header's own size (0x50) and hv[9] where the file data starts (0x200): romfs_build writes both
+    bool ok = fread(hv, sizeof hv[0], 10, f) == 10 && hv[0] == 0x50 && hv[9] == DATA_START;
+    fclose(f);
+    if (!ok) return false;
+    // The four tables (directory hashes, directory entries, file hashes, file entries) come after the file data; the
+    // image is whole when the file reaches the end of the last one. A short image (a step killed while writing) and a
+    // truncated copy both fail here.
+    uint64_t end = 0;
+    for (int i = 1; i + 1 < 10; i += 2) {
+        if (hv[i] < DATA_START || hv[i + 1] > (1ull << 40)) return false;
+        uint64_t e = hv[i] + hv[i + 1];
+        if (e > end) end = e;
+    }
+    uint64_t have = 0;
+    if (!file_size(path, &have)) return false;
+    return have >= end;
+}
+
 uint64_t romfs_dir_bytes(const char *dir) {
     Dir *t = scan(dir, "", NULL, 0);
     if (!t) return 0;
@@ -151,11 +199,13 @@ bool romfs_build(const char *dir, const char *out_path, void (*progress)(uint64_
     #define FAIL(...) do { if (why) snprintf(why, why_size, __VA_ARGS__); goto fail; } while (0)
     bool ok = false;
     FILE *out = NULL;
+    char part[1200] = {0};
     uint8_t *dtab = NULL, *ftab = NULL, *buf = NULL;
     uint32_t *dbuckets = NULL, *fbuckets = NULL;
     Lists l = {0};
     Dir *root = scan(dir, "", NULL, 0);
     if (!root) FAIL("can't read %s", dir);
+    snprintf(part, sizeof part, "%s.part", out_path);
     // table order: root, then each directory's subdirectories as flatten() lists them; files likewise
     if (l.nd == l.cd) l.dirs = realloc(l.dirs, sizeof *l.dirs * (l.cd = 64));
     l.dirs[l.nd++] = root;
@@ -222,8 +272,8 @@ bool romfs_build(const char *dir, const char *out_path, void (*progress)(uint64_
     uint64_t hv[10] = {0x50, dhash_off, 4ull * nbd, dmeta_off, dsize, fhash_off, 4ull * nbf, fmeta_off, fsize, DATA_START};
     memcpy(hdr, hv, sizeof hv);
 
-    out = fopen(out_path, "wb");
-    if (!out) FAIL("can't write %s", out_path);
+    out = fopen(part, "wb");
+    if (!out) FAIL("can't write %s", part);
     if (fwrite(hdr, 1, DATA_START, out) != DATA_START) FAIL("write failed (disk full?)");
     size_t bufsize = 4u << 20;
     buf = malloc(bufsize);
@@ -243,10 +293,12 @@ bool romfs_build(const char *dir, const char *out_path, void (*progress)(uint64_
         FAIL("write failed (disk full?)");
     if (fclose(out) != 0) { out = NULL; FAIL("write failed (disk full?)"); }
     out = NULL;
+    // (only now does the image take its name: a step killed before this leaves the .part, never a short romfs.bin)
+    if (!replace_file(part, out_path)) FAIL("can't write %s", out_path);
     ok = true;
 fail:
     if (out) fclose(out);
-    if (!ok) remove(out_path);
+    if (!ok && part[0]) remove(part);
     free(buf), free(dtab), free(ftab), free(dbuckets), free(fbuckets), free(l.dirs), free(l.files);
     free_tree(root);
     return ok;

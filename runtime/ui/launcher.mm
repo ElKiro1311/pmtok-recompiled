@@ -190,8 +190,8 @@ static std::string check_copied_files(const std::string &root) {
     size_t n = fread(id, 1, 8, f);
     fclose(f);
     if (n != 8 || memcmp(id, BUILD_ID, 8)) return "Wrong game version (needs v1.0.0)";
-    // the data image the game reads (services/fs.c), built from romfs/ at setup
-    if (!file_exists(root + "/romfs.bin")) return "Game data missing";
+    // the data image the game reads (services/fs.c), built from romfs/ at setup: a whole one, not just a file there
+    if (!romfs_image_complete((root + "/romfs.bin").c_str())) return "Game data missing";
     return "";
 }
 
@@ -247,8 +247,17 @@ static bool is_dir(const std::string &p) {
 
 // exefs: the folder with main and main.npdm; romfs: the folder named romfs (the game's data root, the one with
 // region_common inside). Found in the picked folder or a few levels below it (some folder layouts nest them).
+static bool inside_data_root(const std::string &dir) {
+    char a[4096], b[4096];
+    if (!realpath(dir.c_str(), a) || !realpath(rt_data_root(), b)) return false;
+    size_t n = strlen(b);
+    return n && !strncmp(a, b, n) && (a[n] == '/' || a[n] == '\\' || a[n] == 0);
+}
+
 static void find_game(const std::string &dir, int depth, std::string &exefs, std::string &romfs) {
     if (depth > 4 || (!exefs.empty() && !romfs.empty())) return;
+    // never this installation's own data folder (a parent folder that also holds recompdata/ would otherwise pick it)
+    if (inside_data_root(dir)) return;
     if (exefs.empty() && file_exists(dir + "/main") && file_exists(dir + "/main.npdm")) exefs = dir;
     DIR *d = opendir(dir.c_str());
     if (!d) return;
@@ -431,12 +440,21 @@ static bool prepare_state_write(const std::string &game) {
     return fclose(f) == 0 && ok;
 }
 
+// A one-line marker in extracted/ (setup bookkeeping; runtime/paths.c GAME_FILES deletes these first)
+static bool write_marker(const std::string &path, const char *text) {
+    FILE *f = fopen(path.c_str(), "wb");
+    if (!f) return false;
+    bool ok = fputs(text, f) >= 0;
+    return fclose(f) == 0 && ok;
+}
+
 // "the copy in g_root is built and current": the game code is there under this build's id, the data image is there with
 // the size the state recorded, and the main is version 1.0.0
 static bool prepared(const PrepareState &s) {
     if (!s.any || s.id != gamelib_id()) return false;
     struct stat st;
     if (stat((g_root + "/romfs.bin").c_str(), &st) || st.st_size <= 0) return false;
+    if (!romfs_image_complete((g_root + "/romfs.bin").c_str())) return false;  // (a cut while writing is not "built")
     char bin[64];
     snprintf(bin, sizeof bin, "%llu", (unsigned long long)st.st_size);
     size_t sp = s.game.rfind(' ');
@@ -445,10 +463,13 @@ static bool prepared(const PrepareState &s) {
     return build_id_ok(g_root + "/exefs/main");
 }
 
-// exefs/main and romfs/ are in g_root: the player's files, copied there (what the game is built from)
+// exefs/main and romfs/ are in g_root: the player's files, copied there (what the game is built from). Only a copy that
+// finished counts: .copy-ok is written once both trees are in, or - an installation set up by 0.12.0, which has no
+// marker - a whole data image, which only a finished copy could have made.
 static bool stored_copy(void) {
     struct stat st;
-    return stat((g_root + "/exefs/main").c_str(), &st) == 0 && stat((g_root + "/romfs").c_str(), &st) == 0;
+    if (stat((g_root + "/exefs/main").c_str(), &st) != 0 || stat((g_root + "/romfs").c_str(), &st) != 0) return false;
+    return file_exists(g_root + "/.copy-ok") || romfs_image_complete((g_root + "/romfs.bin").c_str());
 }
 
 // "<build id> <exefs/main bytes> <romfs bytes> <romfs.bin bytes>" of the copy in exefs/romfs (and the data image)
@@ -481,7 +502,9 @@ static int setup_work(const std::string &src, bool reuse_stored, std::string &de
             detail = build_id_hex(exefs + "/main");
             return FAIL_VERSION;
         }
-        if (reuse_stored && check_copied_files(g_root).empty() && same_copy(exefs, romfs)) copy = false;
+        // A copy that finished is the same one again (the launcher runs this after every update): keep it and only
+        // redo what is missing (the data image, the game code), instead of another 6.8 GB of copying.
+        if (reuse_stored && stored_copy() && same_copy(exefs, romfs)) copy = false;
     }
     if (!copy && !stored_copy()) return FAIL_MISSING;  // (nothing picked and nothing kept)
     if (copy) {
@@ -497,7 +520,12 @@ static int setup_work(const std::string &src, bool reuse_stored, std::string &de
         set_job("Copying the game files...");
         if (!romfs_copy_tree(exefs.c_str(), (g_root + "/exefs").c_str(), NULL) ||
             !romfs_copy_tree(romfs.c_str(), (g_root + "/romfs").c_str(), setup_progress)) return FAIL_COPY;
+        // the copy is whole (a step killed while copying leaves no marker: no image gets built from half a romfs)
+        if (!write_marker(g_root + "/.copy-ok", "1\n")) fprintf(stderr, "[launcher] couldn't write the copy marker\n");
         g_phase_base = rbytes, g_done = rbytes;
+        exefs = g_root + "/exefs", romfs = g_root + "/romfs";
+    } else {
+        // nothing to copy: the image (and the code) come from the copy already in g_root
         exefs = g_root + "/exefs", romfs = g_root + "/romfs";
     }
     g_copy_skipped = !copy && check_copied_files(g_root).empty();  // (only the game code to build: the bar is all of it)
@@ -512,7 +540,10 @@ static int setup_work(const std::string &src, bool reuse_stored, std::string &de
             return FAIL_COPY;
         }
     }
-    if (!build_game_code()) return FAIL_BUILD;  // (build_game_code's own failure line says what happened)
+    // The library on disk was built from this same generator and headers (its .id says so) and the copy and image are
+    // in place: nothing to recompile (what a run after an update that only needed the image does).
+    if (!check_game_files(g_root).empty() && !build_game_code())
+        return FAIL_BUILD;  // (build_game_code's own failure line says what happened)
     std::string why = check_game_files(g_root);
     if (why.empty()) return 0;
     detail = why;
@@ -570,7 +601,9 @@ extern "C" bool launcher_prepare(const char *game_dir, char *why, size_t why_siz
     mkdir(g_root.c_str(), 0755);
     prepare_line(0.01, "Checking the game files...");
     std::string src = game_dir ? game_dir : "";
-    while (!src.empty() && (src.back() == '\\' || src.back() == '/')) src.pop_back();
+    // ("E:\" keeps its separator: "E:" alone is a path relative to that drive, not its root)
+    while (src.size() > 1 && (src.back() == '\\' || src.back() == '/') && !(src.size() == 3 && src[1] == ':'))
+        src.pop_back();
     // what the last finished run built from, and the copy it is about to be compared with
     PrepareState was = prepare_state_read();
     if (was.any) fprintf(stderr, "[prepare] built before: id %s, %s\n", was.id.c_str(), was.game.c_str());
