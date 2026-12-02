@@ -127,6 +127,7 @@ LDFLAGS  := -fuse-ld=lld -Wl,--stack,268435456 $(if $(DEPS),-L$(DEPS)/lib) -lSDL
 BACKEND_SRC := $(wildcard runtime/nvn/vulkan/*.c) $(wildcard runtime/nvn/vulkan/*.cpp)
 BACKEND_OBJ := $(patsubst runtime/%.cpp,$(B)/rt/%.o,$(patsubst runtime/%.c,$(B)/rt/%.o,$(BACKEND_SRC)))
 BACKEND_OBJ += $(if $(wildcard docs/icon/icon.ico),$(B)/rt/platform/windows_rc.o)  # the .exe's icon (none yet)
+BACKEND_OBJ += $(B)/rt/platform/manifest_rc.o  # UTF-8 as the process's ANSI page (runtime/platform/utf8.manifest)
 WINDRES  ?= windres
 IMGUI_OBJ += $(B)/imgui/imgui_impl_vulkan.o
 UIFLAGS  := -x c++ $(OSFLAGS)  # the .mm UI sources are plain C++ apart from __APPLE__ blocks
@@ -259,6 +260,10 @@ runtime-objs: $(RT_OBJ) $(BACKEND_OBJ) $(UI_OBJ)
 $(B)/rt/platform/windows_rc.o: runtime/platform/windows.rc docs/icon/icon.ico
 	@mkdir -p $(dir $@)
 	$(WINDRES) -I docs/icon -O coff $< -o $@
+
+$(B)/rt/platform/manifest_rc.o: runtime/platform/manifest.rc runtime/platform/utf8.manifest
+	@mkdir -p $(dir $@)
+	$(WINDRES) -I runtime/platform -O coff $< -o $@
 
 # The game code generator as a standalone helper (PyInstaller, tools/pmtokgen.spec): build/helper/pmtokgen/, for the start
 # screen's setup on the player's machine (runtime/gamebuild.c). GEN_VENV: its venv (make app: one on build/deps'

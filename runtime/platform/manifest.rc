@@ -1,0 +1,3 @@
+// The .exe's application manifest (Makefile: windres, linked into the binary): the process's ANSI code page is UTF-8.
+// 1 = CREATEPROCESS_MANIFEST_RESOURCE_ID, 24 = RT_MANIFEST (see utf8.manifest for why).
+1 24 "utf8.manifest"
