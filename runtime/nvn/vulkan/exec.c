@@ -16,6 +16,7 @@
 #include <psapi.h>  // GetProcessMemoryInfo ([mem] line, fix 22.3)
 
 #include "../../kernel.h"
+#include "../../paths.h"
 #include "shaders.h"
 #include "vk.h"
 #include "../renderer.h"
@@ -2789,8 +2790,13 @@ static void keys3_boot_load(void) {
     // the chaining tables start at -1 (static: 0 would be a valid index)
     memset(vchead, 0xFF, sizeof vchead);
     memset(pdhead, 0xFF, sizeof pdhead);
-    key3_load("data/pipe_keys3.bin");
-    key3_load("cache/pipe_keys3.bin");
+    // The curated list ships next to the exe (the package's data/), not in the data root: RecompLauncher runs the game
+    // with {data} as the working directory, where a plain "data/pipe_keys3.bin" is not there. The source tree has it in
+    // the starting folder, which rt_resource also looks in.
+    char pk[1200];
+    if (rt_resource("data/pipe_keys3.bin", "data/pipe_keys3.bin", pk, sizeof pk)) key3_load(pk);
+    else key3_load("data/pipe_keys3.bin");
+    key3_load("cache/pipe_keys3.bin");  // (this machine's own: {data}/cache under the launcher too, the cwd)
     // bind the pipelines whose program came in the other file (data before cache, so
     // a pipeline from data/ may find its variant among those of cache/)
     int orphan = 0;

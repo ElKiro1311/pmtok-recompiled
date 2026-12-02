@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <wchar.h>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -71,8 +72,37 @@ static bool writable(const char *dir) {
 
 static void fail(const char *msg) {
     fprintf(stderr, "%s\n", msg);
+    if (rt_prepare_mode()) {
+        // The windowless step (--prepare): its caller reads stdout and there is nobody to click a box. One line, so
+        // the step's last line is its reason (runtime/main.c prints what it gets and exits 1).
+        char line[1400];
+        snprintf(line, sizeof line, "%s", msg);
+        for (char *c = line; *c; c++)
+            if (*c == '\n' || *c == '\r') *c = ' ';
+        fprintf(stdout, "%s\n", line);
+        fflush(stdout);
+        exit(1);
+    }
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "PMTOK Recomp", msg, NULL);
     exit(1);
+}
+
+// Is this the windowless setup step? main() knows it from its arguments; code that runs before them (the CPU check in
+// plat_init) and error paths with no arguments at hand (fail, above) read the command line instead.
+static int g_prepare = -1;
+bool rt_prepare_mode(void) {
+    if (g_prepare < 0) {
+        g_prepare = 0;
+#ifdef _WIN32
+        const wchar_t *cl = GetCommandLineW();
+        for (const wchar_t *p = cl; p && (p = wcsstr(p, L"--prepare")) != NULL; p += 9) {
+            bool start = p == cl || p[-1] == L' ' || p[-1] == L'\t' || p[-1] == L'"';
+            bool end = p[9] == 0 || p[9] == L' ' || p[9] == L'\t';
+            if (start && end) { g_prepare = 1; break; }
+        }
+#endif
+    }
+    return g_prepare == 1;
 }
 
 static bool g_dev;  // the data root is the starting folder because it has extracted/ (a source checkout)

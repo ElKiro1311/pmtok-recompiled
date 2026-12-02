@@ -10,6 +10,7 @@
 #include <io.h>
 
 #include "../platform.h"
+#include "../paths.h"
 
 // ---- guest address space
 // Both ranges (the window at GUEST_LO and the alias region below it, rt.h) are reserved up front and
@@ -152,6 +153,20 @@ void plat_thread_realtime(uint64_t period_ns) {
 static char g_log_path[MAX_PATH];
 
 static void log_to_file_without_console(void) {
+    // RecompLauncher's own installation: its guide puts the log under {data} (recomplauncher.json: logs), and the
+    // launcher keeps stdout/stderr on pipes, so the "no console" test alone would leave the log next to the exe. The
+    // setup step (--prepare) stays out of this: everything it has to say goes through the pipes it was given.
+    const char *rl = getenv("RECOMPLAUNCHER_DATA");
+    if (rl && *rl && !rt_prepare_mode()) {
+        CreateDirectoryA(rl, NULL);  // (the data root; it may not be there yet)
+        snprintf(g_log_path, sizeof g_log_path, "%s\\pmtok-recomp.log", rl);
+        bool append = getenv("EOWRECOMP_LOG_APPEND") != NULL;
+        if (!freopen(g_log_path, append ? "ab" : "wb", stderr)) { g_log_path[0] = 0; return; }
+        setvbuf(stderr, NULL, _IONBF, 0);
+        _dup2(_fileno(stderr), _fileno(stdout));
+        _putenv("EOWRECOMP_LOG_APPEND=1");
+        return;
+    }
     if (GetStdHandle(STD_ERROR_HANDLE) && GetStdHandle(STD_ERROR_HANDLE) != INVALID_HANDLE_VALUE) return;  // console / pipe
     char exe[MAX_PATH];
     DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
@@ -170,8 +185,14 @@ static void log_to_file_without_console(void) {
 // with an illegal instruction on an older CPU.
 static void require_cpu(void) {
     if (cpu_has_x86_64_v3()) return;
-    MessageBoxA(NULL, "PMTOK Recomp needs a CPU with AVX2 (Intel Haswell / 2013 or newer, AMD Excavator / Zen or newer).",
-                "PMTOK Recomp", MB_ICONERROR | MB_OK);
+    static const char *const msg =
+        "PMTOK Recomp needs a CPU with AVX2 (Intel Haswell / 2013 or newer, AMD Excavator / Zen or newer).";
+    if (rt_prepare_mode()) {  // the setup step has no window and nobody to click a box: its last line is the reason
+        fprintf(stdout, "%s\n", msg);
+        fflush(stdout);
+        ExitProcess(1);
+    }
+    MessageBoxA(NULL, msg, "PMTOK Recomp", MB_ICONERROR | MB_OK);
     ExitProcess(1);
 }
 
@@ -211,6 +232,9 @@ void plat_fatal_notice(void) {
 void plat_init(void) {
     log_to_file_without_console();
     require_cpu();
+    // Which ANSI page the process got: with the exe's UTF-8 manifest (runtime/platform/utf8.manifest) this is
+    // 65001 everywhere; without it (before Windows 10 1903) it is the system's, and argv/paths are in that encoding.
+    if (g_log_path[0]) fprintf(stderr, "[plat] ANSI code page %u\n", GetACP());
     _fmode = _O_BINARY;  // fopen/open default to binary (the runtime's "r"/"w" files are binary or LF text)
     _setmode(_fileno(stdout), _O_BINARY);
     _setmode(_fileno(stderr), _O_BINARY);
