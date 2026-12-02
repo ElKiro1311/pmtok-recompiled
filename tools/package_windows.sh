@@ -17,6 +17,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
+# A temporary directory of our own, in the build folder: zig, dlltool and windres need one, and the TMP of whatever
+# started this may be missing or unwritable (a build started with a closed stdin, a launcher-like environment).
+mkdir -p build/.pkgtmp
+export TMP="$(cygpath -w "$ROOT/build/.pkgtmp" 2>/dev/null || echo "$ROOT/build/.pkgtmp")"
+export TEMP="$TMP" TMPDIR="$TMP"
 B=${B:-build/rel}
 JOBS=${JOBS:-8}
 DIST=build/dist

@@ -32,7 +32,12 @@ PIDF = os.path.join(REG, "pid.txt")
 # An installed copy, started the way RecompLauncher does it: REG_PLAY=<the game's folder> runs `--play <folder>`, and
 # REG_DATA_ROOT=<data root> is the one it uses (the Launcher's {data}) instead of REG/data.
 PLAY = os.environ.get("REG_PLAY")
-DATA_ROOT = os.path.abspath(os.environ["REG_DATA_ROOT"]) if os.environ.get("REG_DATA_ROOT") else os.path.join(REG, "data")
+if os.environ.get("REG_DATA_ROOT"):
+    DATA_ROOT = os.path.abspath(os.environ["REG_DATA_ROOT"])
+elif PLAY:  # {data} is the folder that holds the extracted/ --play was given (the launcher's own)
+    DATA_ROOT = os.path.dirname(os.path.abspath(PLAY))
+else:
+    DATA_ROOT = os.path.join(REG, "data")
 
 HIST_BINS = 8
 HIST_INTER_MIN = 0.55  # 23c: the good ones give > 0.7; the broken executable gives ~0
@@ -43,6 +48,12 @@ BLACKS_MAX = 0.35      # 23c: fraction of pixels with luma < 10
 HF_LIMIT = {"title": 6.0, "kart": 6.0, "toad": 6.0}
 HF_DEFAULT = 6.0
 
+def powershell():
+    """powershell by its full path: the launcher's PATH (System32 + Windows only) has no WindowsPowerShell in it."""
+    p = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0",
+                     "powershell.exe")
+    return p if os.path.exists(p) else "powershell"
+
 def game_pids():
     """PIDs of the live pmtok-recomp.exe of THIS folder (the one of the exe this script launches).
 
@@ -51,7 +62,7 @@ def game_pids():
     filtered by path so games from other places are not touched.
     """
     out = subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
+        [powershell(), "-NoProfile", "-Command",
          "Get-Process pmtok-recomp -ErrorAction SilentlyContinue | "
          "ForEach-Object { \"$($_.Id)|$($_.Path)\" }"],
         capture_output=True, text=True, timeout=20).stdout
@@ -232,12 +243,26 @@ def main():
     # save that is deleted on every run: the sequence always starts with a new game.
     data_root = DATA_ROOT
     os.makedirs(data_root, exist_ok=True)
-    if not os.environ.get("REG_DIR") and not os.environ.get("REG_DATA_ROOT") and not os.path.isdir(os.path.join(data_root, "extracted")):
+    if not os.environ.get("REG_DIR") and not os.environ.get("REG_PLAY") and not os.environ.get("REG_DATA_ROOT") \
+            and not os.path.isdir(os.path.join(data_root, "extracted")):
         print(f"ERROR: {data_root}\\extracted is missing (junction to the repo's extracted); the regression")
         print("       no longer touches the player's save: create it before going on")
         return 1
     import shutil
-    shutil.rmtree(os.path.join(data_root, "save"), ignore_errors=True)
+    # 28 + ZCode 6: only a data root this tool made is cleaned. Its own root is REG/data (with or without REG_DIR) and
+    # carries a marker; a root handed in by the environment (an installed copy, the launcher's {data}) may be a
+    # player's, and their save is not ours to delete.
+    marker = os.path.join(data_root, ".regression-root")
+    own = os.path.abspath(data_root) == os.path.abspath(os.path.join(REG, "data"))
+    if own or os.path.exists(marker):
+        try:
+            with open(marker, "w", encoding="utf-8") as f:
+                f.write("regression.py's own data root: its save/ is deleted on every run\n")
+        except OSError:
+            pass
+        shutil.rmtree(os.path.join(data_root, "save"), ignore_errors=True)
+    else:
+        print(f"note: leaving {data_root}\\save alone (a data root this tool did not make); the run starts from it")
     env.update({
         "EOWRECOMP_DATA_ROOT": data_root,
         "EOWRECOMP_NO_LAUNCHER": "1", "EOWRECOMP_HIDDEN": "1", "EOWRECOMP_NO_AUDIO": "1",

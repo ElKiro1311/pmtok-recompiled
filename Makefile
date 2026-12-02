@@ -167,7 +167,9 @@ RELFLAGS := $(if $(RELEASE),-ffile-prefix-map='$(CURDIR)'=. -ffile-prefix-map='$
 RTFLAGS  := -O2 -g $(RELFLAGS) -fno-strict-aliasing -Wall -Wno-unused-function -DEOW_RUNTIME -Iruntime -Iruntime/nvn $(DEPINC) $(OSFLAGS) $(VERSION_DEF)
 CXXFLAGS := -O2 -g $(RELFLAGS) -std=c++17 -DEOW_RUNTIME -I$(IMGUI) -I$(IMGUI)/backends -Iruntime -Iruntime/nvn $(DEPINC) $(OSFLAGS) $(VERSION_DEF)
 
-all: $(EXE) $(if $(GEN_SRC),$(GAMELIB))
+# (strip: a foreach over nothing leaves spaces behind, and a spaces-only GEN_SRC is not empty to $(if): a
+# checkout without generated/ must not try to link the game code library)
+all: $(EXE) $(if $(strip $(GEN_SRC)),$(GAMELIB))
 
 $(B)/obj/%.o: $(GEN)/%.c runtime/cpu.h
 	@mkdir -p $(dir $@)
@@ -261,9 +263,13 @@ $(B)/rt/platform/windows_rc.o: runtime/platform/windows.rc docs/icon/icon.ico
 	@mkdir -p $(dir $@)
 	$(WINDRES) -I docs/icon -O coff $< -o $@
 
+# (--use-temp-file: windres feeds its preprocessor output through a pipe otherwise, and a build started with a
+# closed stdin fails with "Bad file descriptor". With it, the preprocessor writes a temporary file, so the rule
+# gives it a directory of its own instead of trusting TMP/TEMP of whatever started make.)
 $(B)/rt/platform/manifest_rc.o: runtime/platform/manifest.rc runtime/platform/utf8.manifest
-	@mkdir -p $(dir $@)
-	$(WINDRES) -I runtime/platform -O coff $< -o $@
+	@mkdir -p $(dir $@) $(B)/.windres-tmp
+	TMP="$(abspath $(B)/.windres-tmp)" TEMP="$(abspath $(B)/.windres-tmp)" TMPDIR="$(abspath $(B)/.windres-tmp)" \
+	$(WINDRES) --use-temp-file -I runtime/platform -O coff $< -o $@
 
 # The game code generator as a standalone helper (PyInstaller, tools/pmtokgen.spec): build/helper/pmtokgen/, for the start
 # screen's setup on the player's machine (runtime/gamebuild.c). GEN_VENV: its venv (make app: one on build/deps'
