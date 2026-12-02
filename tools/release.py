@@ -93,6 +93,15 @@ def sha(p):
 
 def table():
     tags = [t for t in git("tag", "-l").split() if VER.match(t) and not t.startswith("v")]
+    # Rows already in the file stay as they are: the versions before the public history have no tag in this
+    # repository any more, and a release's row is written once, with the date and commit it was archived with
+    old, order = {}, []
+    if os.path.exists(TABLE):
+        for line in open(TABLE, encoding="utf-8").read().splitlines():
+            m = re.match(r"\| (\d+\.\d+\.\d+-(?:alfa|alpha|beta)) \|", line)
+            if m:
+                old[m.group(1)] = line
+                order.append(m.group(1))
     rows = []
     seen = set()
     for v in sorted(tags, key=lambda t: (key(t), 0 if t.endswith("alfa") else 1), reverse=True):
@@ -101,6 +110,9 @@ def table():
         if english(v) in seen:
             continue
         seen.add(english(v))
+        if english(v) in old:
+            rows.append(old[english(v)])
+            continue
         h, d = git("log", "-1", "--format=%h %ad", "--date=format:%Y-%m-%d", v).split()
         en = section_en(v)
         m = re.search(r"^\*\*(.+?)\*\*", en, re.M)
@@ -112,6 +124,10 @@ def table():
         if os.path.exists(sums):
             arch = "; ".join("%s `%s`" % (l.split()[1], l.split()[0][:12]) for l in open(sums))
         rows.append("| %s | %s | `%s` | %s | %s |" % (english(v), d, h, title[:110], arch))
+    for v in order:  # (the versions no tag here names, in the order the file had them)
+        if v not in seen:
+            rows.append(old[v])
+            seen.add(v)
     text = ("# Releases\n\nRecord of every version: what each one was built from and what it left behind. Written by `tools/release.py`;\n"
             "the notes are in `CHANGELOG.md` (English) and `CHANGELOG.es.txt` (Spanish). Tags keep the Spanish suffix of the\n"
             "private history (`0.8.10-alfa`) up to the first public version.\n\n"
