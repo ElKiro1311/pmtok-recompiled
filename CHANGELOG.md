@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.12.1-alpha] - 2026-12-01
+
+**Installs from RecompLauncher, a shader translator fix, and a setup step that survives a cancel**
+
+- **RecompLauncher**: the release carries `recomplauncher.json`, so the Launcher downloads and installs the game, asks
+  once for that same extracted folder (`exefs` and `romfs` of version 1.0.0), builds the game's code on the player's PC
+  and starts the game itself, with the game's own settings on its page. Under the Launcher the program no longer looks
+  for a newer release (the Launcher installs it), and the corner of the start screen says so instead of offering a
+  download.
+- **Setting the game up without a window**: `pmtok-recomp.exe --prepare [--game=<folder>]` does what the start screen's
+  button does (checks the copy, copies it, builds the data image and the game's code) and prints its progress, which is
+  what the Launcher runs. Run again, it answers "Already built" in seconds; if it fails, its last line says why in words
+  a player can act on. Without the new arguments nothing changes.
+- **Everything it writes goes in one folder**: with `RECOMPLAUNCHER_DATA` set, the game's files, saves, settings, caches
+  and log go there instead of next to the program.
+- **Fixed: the shader translator's FMUL applied its scale to the product** instead of to the first operand before the
+  multiply, which is what the hardware does. The shaders that hit that case now match the hardware's rounding.
+- **Cancelling half way no longer leaves a broken installation**: the data image is written to a file of its own and
+  only takes its name once it is complete, and the copy of the game leaves a marker when it finishes. If the setup is
+  cut short, the next run redoes only what is missing, and it does not copy your folder's 6.8 GB again if they are
+  already there.
+- **Folders and users with accents or non-Latin letters**: the program declares the UTF-8 code page, so a folder such
+  as "Juegos ñ" or an account with an accent no longer reach the setup step or the start mangled.
+- **The log stays where the Launcher looks for it**: with `RECOMPLAUNCHER_DATA` set, `pmtok-recomp.log` goes in that
+  folder instead of next to the program.
+- **No extra stutters under the Launcher the first time**: the shader fingerprints the package carries are loaded from
+  where the program is, not from the data folder.
+- **The windowless step's errors come out as one line, with no message boxes**: if the CPU has no AVX2 or the data
+  folder cannot be written, the step says so in its last line and exits 1.
+- The package is now `PMTOK-Recomp-<version>-Windows-x64.zip` (the name the Launcher expects of a 64-bit Windows build),
+  and the `LICENSE` inside it is the plain MIT text.
+- The game code library has to be rebuilt (the start screen does it, or the Launcher when it installs this version).
+
 ## [0.12.0-alpha] - 2026-11-30
 
 **The first public version: PMTOK Recomp**

@@ -1,3 +1,49 @@
+## 2026-12-01 - RecompLauncher (0.12.1-alpha): the setup step without a window, and one data folder
+
+- **`--prepare [--game=<folder>]`** and **`--play <folder>`** (`runtime/main.c`): the Launcher's setup step and start.
+  `runtime/ui/launcher.mm` does the setup work once for both the start screen's button and the headless run
+  (`setup_work`): check the copy, copy exefs and romfs into `extracted/` (hard links on the same volume), build
+  `romfs.bin`, build the game code. The step reports `progress <0..1> <text>` on stdout (never back, a line every 2 s
+  and one at the end: `progress 1 Done` or `progress 1 Already built`), and when it fails its last line says why in
+  words a player can act on. `extracted/.prepare` records the game code's id and the copy (build id, `exefs/main`
+  bytes, romfs bytes, `romfs.bin` bytes) only once a run has finished, and is removed before a run starts writing.
+- **`RECOMPLAUNCHER_DATA`** is rule 0 of the data root (`runtime/paths.c`): extracted game files, saves, settings,
+  caches and the log go there. Nothing of the program uses the registry.
+- **No self-update under `RECOMPLAUNCHER=1`** (`launcher.mm`): the update thread never starts, and the line where its
+  result would go says "RecompLauncher keeps this up to date" (also in Spanish). The update check was the program's
+  only network use.
+- **Compilers get an empty stdin, not an invalid handle** (`platform/windows.c: plat_spawn`): the Launcher runs the
+  step with no window and an empty stdin. An earlier attempt to run the same step that way died half way through the
+  game's code; it was the console the testing harness had started it from being closed under the child compilers,
+  not the build.
+- **Maxwell FMUL** (`f6eb817`'s `translate.c` part): the power-of-two scale of bits 41-43 multiplies the first
+  operand before the product, so it is rounded once, as Ryujinx's `EmitFmul` does.
+- **A step cut short leaves nothing broken** (`runtime/romfs_build.c`, `runtime/ui/launcher.mm`, `runtime/main.c`): the
+  image is written to `romfs.bin.part` and only renamed once `fclose` says it is whole, so a cancel during "Building
+  the game data image..." leaves no image at all instead of a short one; `romfs_image_complete()` reads its header
+  (`0x50`, then the offset and size of each of the four tables) and is what the start screen and `--play` ask,
+  `--play` exiting 3 when it is not whole. The copy writes `extracted/.copy-ok` once both trees are in, and a stored
+  copy only counts with that marker or with a whole image (an installation 0.12.0 made). A copy that is already there
+  and is the same one is reused: after a cancel the next run rebuilds only the image (and the code if it was never
+  built), and a library already built from this generator is not compiled again.
+- **UTF-8 as the process's ANSI code page** (`runtime/platform/manifest.rc`, `utf8.manifest`, `Makefile`): the exe
+  carries a manifest with `<activeCodePage>UTF-8</activeCodePage>`, so `argv`, `getenv`, `GetModuleFileNameA` and
+  `fopen` agree with the SDL dialog and `plat_spawn`; `plat_init` logs `GetACP()` (65001 with the manifest).
+- **The log under `{data}`** (`runtime/platform/windows.c`): with `RECOMPLAUNCHER_DATA` set and this not being the setup
+  step, everything goes to `{data}/pmtok-recomp.log`, whether stderr is a pipe or not.
+- **The package's shader keys load from next to the exe** (`runtime/nvn/vulkan/exec.c`): `data/pipe_keys3.bin` is
+  opened through `rt_resource`, not by a path relative to the working directory, which under the Launcher is `{data}`.
+- **No message boxes in the windowless step** (`runtime/paths.c`, `runtime/platform/windows.c`): with `--prepare` on
+  the command line, the CPU check and the data-folder failure print their reason as the step's last line and exit 1.
+- **Folder search and drive roots** (`runtime/ui/launcher.mm`): `find_game` never picks anything inside the data root,
+  and a `--game` of `E:\` keeps its separator.
+- Measured, the way the Launcher runs it (no window, empty stdin, pipes, `PATH` = System32 + Windows,
+  `RECOMPLAUNCHER_DATA` set): setup from the player's copy 303 s the first time (296 s of it the game code), 330 s
+  and 264 s rebuilding from the copy it kept; the same command again `Already built` in 0.6 s and 0.0 s; `--play`
+  with the files gone, or only with the game code gone, exits 3 with the reason; the image test passes on both
+  installations (title 0.95 / kart 0.83 / toad 0.83 under the Launcher, 0.96 / 0.85 / 0.83 next to the exe, blacks
+  0 %, 128 s each). Package: `PMTOK-Recomp-0.12.1-alpha-Windows-x64.zip`, 85 MiB, `accad61ebd56f8d7…`.
+
 ## 2026-11-30 - Memory over 20 minutes: a plateau the map decides, and 0.11.5 arrives at the same one
 
 - **The question** left by f9d953b: 3,026 MB at the title, 5,517-7,674 MB touring maps and 5,810 MB at the end of a

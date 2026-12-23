@@ -1,3 +1,32 @@
+0.12.1-alpha - SE INSTALA CON RECOMPLAUNCHER, ARREGLO DEL TRADUCTOR DE SOMBREADORES Y UNA PREPARACIÓN QUE AGUANTA UN CORTE.
+- RECOMPLAUNCHER: la versión lleva recomplauncher.json, así que el lanzador descarga e instala el juego, pide una vez
+  esa misma carpeta ya extraída (exefs y romfs de la 1.0.0), compila el código del juego por ti y arranca el juego.
+  Bajo el lanzador el programa ya no busca versiones nuevas: las instala el lanzador, y la esquina de la pantalla de
+  inicio lo dice en vez de ofrecer una descarga.
+- PREPARAR SIN VENTANA: pmtok-recomp.exe --prepare [--game=<carpeta>] hace lo mismo que el botón de la pantalla de
+  inicio (comprueba la copia, la copia, construye la imagen de datos y el código del juego) e imprime su progreso, que
+  es lo que ejecuta el lanzador. Lanzado otra vez contesta "Already built" en segundos, y si falla la última línea
+  dice por qué en palabras claras. Sin los argumentos nuevos no cambia nada.
+- TODO LO QUE ESCRIBE VA EN UNA SOLA CARPETA: con RECOMPLAUNCHER_DATA definida, los archivos del juego, las partidas,
+  los ajustes, las cachés y el registro van ahí en vez de junto al programa.
+- ARREGLADO: la escala del FMUL del traductor de sombreadores se aplicaba al producto en vez de al primer operando
+  antes de multiplicar, que es lo que hace el hardware: los sombreadores que pasan por ese caso redondean ya como el
+  hardware.
+- CANCELAR A MITAD YA NO DEJA UNA INSTALACIÓN ROTA: la imagen de datos se escribe en un archivo aparte y solo toma su
+  nombre cuando está completa, y la copia del juego deja una marca al terminar. Si se corta la preparación, la
+  siguiente vez rehace solo lo que falta, y no vuelve a copiar los 6,8 GB de tu carpeta si ya están.
+- CARPETAS Y USUARIOS CON ACENTOS O LETRAS NO LATINAS: el programa declara la página de códigos UTF-8, así que una
+  carpeta como «Juegos ñ» o un usuario con acento ya no llegan cambiados ni al paso de preparación ni al arranque.
+- EL REGISTRO QUEDA DONDE LO BUSCA EL LANZADOR: con RECOMPLAUNCHER_DATA definida, pmtok-recomp.log se escribe en esa
+  carpeta en vez de junto al programa.
+- BAJO EL LANZADOR NO HAY TIRONES DE MÁS LA PRIMERA VEZ: la lista de huellas de sombreadores que va en el paquete se
+  carga desde donde está el programa, no desde la carpeta de datos.
+- LOS ERRORES DEL PASO SIN VENTANA SALEN COMO UNA LÍNEA, SIN CUADROS: si la CPU no tiene AVX2 o la carpeta de datos no
+  se puede escribir, el paso lo dice en su última línea y sale con 1.
+- El paquete pasa a llamarse PMTOK-Recomp-<version>-Windows-x64.zip (el nombre que pide el lanzador para un build de
+  Windows de 64 bits), y la LICENSE de dentro ya es el texto MIT limpio.
+- La biblioteca del código del juego hay que reconstruirla (lo hace la pantalla de inicio, o el lanzador al instalar).
+
 0.12.0-alpha - PRIMERA VERSION PUBLICA: PMTOK RECOMP.
 
 Todas las versiones anteriores a la 0.12.0 se desarrollaron en privado; sus notas son el registro de cómo se
