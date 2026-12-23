@@ -16,7 +16,8 @@ enum { AA_OFF = 0, AA_SMAA = 1 };
 enum { PROMPTS_AUTO = 0, PROMPTS_NINTENDO = 1, PROMPTS_XBOX = 2, PROMPTS_PLAYSTATION = 3 };
 // System language served to the game (runtime/services/am.c GetDesiredLanguage, services/hid_set.c GetLanguageCode):
 // the game picks its text language from it, as it would from the Switch's own system setting. LANG_AUTO follows the
-// host locale ($LC_ALL / $LC_MESSAGES / $LANG); the rest are the codes of the languages the game has text for.
+// system's preferred languages (Linux: $LC_ALL / $LC_MESSAGES / $LANG), runtime/host_language.c; the rest are the
+// codes of the languages the game has text for.
 enum { LANG_AUTO = 0, N_LANGUAGES = 16 };
 extern const char *const g_language_codes[N_LANGUAGES];  // what the game is told: "ja", "en-US", "es", ...
 extern const char *const g_language_names[N_LANGUAGES];  // for the menu ("Auto", "Japanese", ...)
@@ -70,7 +71,7 @@ static inline int fps60_log_on(void) {
 
 void settings_load(void);
 void settings_save(void);
-// The language code to serve the game ("es", "en-US", ...): the setting, or the host locale for LANG_AUTO
+// The language code to serve the game ("es", "en-US", ...): the setting, or the system's language for LANG_AUTO
 const char *settings_language(void);
 // That code's name for the menu ("Spanish")
 const char *settings_language_name(void);

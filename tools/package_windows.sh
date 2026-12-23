@@ -116,7 +116,8 @@ ms "$n DLLs, $(du -sh "$STAGE" | cut -f1) so far"
 
 echo "== 7/8 licenses"
 # only what goes inside: one license file per DLL in the package (licenses_txt.sh checks the pairs),
-# plus the vendored fonts, zig and the generator's Python pieces. Not the whole MSYS2 licenses tree.
+# plus the vendored fonts, what is compiled into the program, zig and the pieces inside pmtokgen/. Not the whole
+# MSYS2 licenses tree. licenses_txt.sh (step 8) stops if a file LICENSES.txt names is missing or empty.
 L="$MSYS2_ROOT/ucrt64/share/licenses"
 cp "$L/SDL3/LICENSE.txt" "$STAGE/licenses/SDL3-LICENSE.txt"
 mkdir -p "$STAGE/licenses/libiconv"
@@ -130,16 +131,27 @@ cp "$L/gcc/COPYING3" "$STAGE/licenses/gcc.COPYING3"
 cp "$L/winpthreads/COPYING" "$STAGE/licenses/winpthreads-COPYING"
 cp third_party/imgui/LICENSE.txt "$STAGE/licenses/imgui.txt"
 cp third_party/smaa/LICENSE.txt "$STAGE/licenses/smaa.txt"
+cp "$L/vulkan-memory-allocator/LICENSE.txt" "$STAGE/licenses/vma.txt"
+# licenses/: the notices no installed package or vendored folder carries, as their authors publish them
+#   volk.txt           https://github.com/zeux/volk  LICENSE.md (vulkan-sdk-1.4.350.1, as tools/android/build_deps.sh)
+#   fsr1.txt           https://github.com/GPUOpen-Effects/FidelityFX-FSR  license.txt
+#   lz4-library.txt    https://github.com/lz4/lz4  lib/LICENSE (v1.9.4, the library inside python-lz4 4.4.5)
+#   capstone-llvm.txt  https://github.com/capstone-engine/capstone  LICENSE_LLVM.TXT (5.0.9)
+cp licenses/volk.txt licenses/fsr1.txt "$STAGE/licenses/"
 cp third_party/fonts/Baloo2/OFL.txt "$STAGE/licenses/Baloo2-OFL.txt"
 cp third_party/fonts/DejaVu/LICENSE "$STAGE/licenses/DejaVu.txt"
 cp build/zig/LICENSE "$STAGE/licenses/zig.txt" 2>/dev/null || true
 mkdir -p "$STAGE/licenses/python"
-if [ -d build/gen-venv/Lib/site-packages ]; then
-    for d in build/gen-venv/Lib/site-packages/*.dist-info; do
-        pkg=$(basename "$d" .dist-info); pkg=${pkg%%-*}
-        [ -f "$d/licenses/LICENSE" ] && cp "$d/licenses/LICENSE" "$STAGE/licenses/python/$pkg.txt"
-    done
-fi
+# inside pmtokgen/: Python, PyInstaller's bootloader, Capstone, lz4 and Unicorn. Each package keeps its text in its own
+# place, so each is named here.
+SP=build/gen-venv/Lib/site-packages
+cp "$SP"/capstone-*.dist-info/LICENSE.TXT "$STAGE/licenses/python/capstone.txt"
+cp "$SP"/lz4-*.dist-info/licenses/LICENSE "$STAGE/licenses/python/lz4.txt"
+cp "$SP"/pyinstaller-*.dist-info/licenses/COPYING.txt "$STAGE/licenses/python/pyinstaller.txt"
+cp licenses/capstone-llvm.txt licenses/lz4-library.txt "$STAGE/licenses/python/"
+# Unicorn's Python package carries no text: the GPL and the LGPL of its source, the tarball that goes beside the zip
+tar -xzOf build/dist/unicorn-*.tar.gz --wildcards '*/src/qemu/COPYING' > "$STAGE/licenses/python/unicorn.txt"
+tar -xzOf build/dist/unicorn-*.tar.gz --wildcards '*/src/qemu/COPYING.LIB' > "$STAGE/licenses/python/unicorn.COPYING.LIB"
 PYBASE=$(py -3.12 -c 'import sys, os; print(os.path.dirname(sys.executable))' 2>/dev/null || true)
 [ -f "$PYBASE/LICENSE.txt" ] && cp "$PYBASE/LICENSE.txt" "$STAGE/licenses/python/python.txt" || true
 # The LGPL FFmpeg built from source (DEPS): its license text and configure line inside licenses/,

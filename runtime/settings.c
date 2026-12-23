@@ -4,7 +4,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _WIN32
+#include <windows.h>  // GetUserPreferredUILanguages
+#elif !defined(__linux__)
+#include <SDL3/SDL.h>
+#endif
+
 #include "hle.h"
+#include "host_language.h"
 #include "input_bind.h"
 #include "i18n.h"  // UI_LANG_*
 
@@ -69,26 +76,52 @@ const char *const g_language_names[N_LANGUAGES] = {"Auto", "Japanese", "English 
                                                    "Chinese (Simplified)", "Chinese (Traditional)",
                                                    "Portuguese (Brazil)"};
 
-// LANG_AUTO: the host's own language (LANG=es_ES.UTF-8 -> es), en-US when it is none of the game's. Linux only:
-// macOS / Windows apps get no locale variables from the system, so Auto is English there (pick one in settings).
-static const char *host_language(void) {
-#ifndef __linux__
-    return "en-US";
+#ifdef _WIN32
+// Windows' display languages as it names them ("es-MX", "zh-Hant-US"), most preferred first. (SDL's list is this one
+// with only the last part of each name kept: the script, "Hant", is lost when a region follows it.)
+static int system_languages(char names[][32], int max) {
+    wchar_t all[1024];
+    ULONG count = 0, len = 1024;
+    if (!GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, all, &len)) return 0;
+    int n = 0;
+    for (const wchar_t *w = all; *w && n < max; w += wcslen(w) + 1, n++) {
+        int i = 0;
+        for (; w[i] && i < 31; i++) names[n][i] = (char)w[i];  // (language tags are plain ASCII)
+        names[n][i] = 0;
+    }
+    return n;
+}
+#elif !defined(__linux__)
+static int system_languages(char names[][32], int max) {
+    int n = 0;
+    SDL_Locale **locs = SDL_GetPreferredLocales(NULL);
+    for (; locs && locs[n] && n < max; n++)
+        snprintf(names[n], sizeof names[n], "%s_%s", locs[n]->language, locs[n]->country ? locs[n]->country : "");
+    SDL_free(locs);
+    return n;
+}
 #endif
+
+// LANG_AUTO: the first language of the system's preferred list that the game has text for, else en-US
+// (runtime/host_language.c). On Linux the locale variables decide (LANG=es_ES.UTF-8 -> es); elsewhere apps get none
+// from the system, and its list is asked for.
+static const char *host_language(void) {
+#ifdef __linux__
     const char *e = getenv("LC_ALL");
     if (!e || !*e) e = getenv("LC_MESSAGES");
     if (!e || !*e) e = getenv("LANG");
-    if (!e || !*e || !strcmp(e, "C") || !strcmp(e, "POSIX")) return "en-US";
-    char l[8] = {0};
-    size_t n = 0;
-    for (const char *p = e; *p && *p != '.' && *p != '@' && *p != '_' && n < sizeof l - 1; p++) l[n++] = *p;
-    static const struct { const char *loc, *code; } map[] = {{"ja", "ja"}, {"ko", "ko"}, {"ru", "ru"}, {"nl", "nl"},
-                                                             {"de", "de"}, {"it", "it"}, {"fr", "fr"}, {"es", "es"},
-                                                             {"pt", "pt-BR"}};
-    for (size_t i = 0; i < sizeof map / sizeof *map; i++)
-        if (!strcmp(l, map[i].loc)) return map[i].code;
-    if (!strcmp(l, "zh")) return e[n] == '_' && e[n + 1] == 'T' ? "zh-TW" : "zh-CN";  // (TW / HK: traditional)
-    return "en-US";
+    return host_language_pick(&e, 1);
+#else
+    static const char *found;  // looked up once: the menu's "Auto (...)" row asks on every frame
+    if (found) return found;
+    char names[32][32];
+    const char *list[32];
+    int n = system_languages(names, 32);
+    for (int i = 0; i < n; i++) list[i] = names[i];
+    found = host_language_pick(list, n);
+    LOG("[settings] automatic game language: %s (system's first: %s)\n", found, n ? list[0] : "none");
+    return found;
+#endif
 }
 
 const char *settings_language(void) {

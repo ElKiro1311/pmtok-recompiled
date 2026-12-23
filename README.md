@@ -19,13 +19,13 @@ emulator.
 
 Alpha, and the first public version. The whole game has been walked through map by map and battle by battle: 313 of
 313 maps and 78 battles (bosses included) draw like the original and run at the game's own 30 frames per second, or at
-60, 90, 120, 144 or 240 with the game at the same speed (Options, Video). A playthrough from start to finish is in
-progress: 114 of the 136 rows of the story route are done.
+60, 90, 120, 144 or 240 with the game at the same speed (the Video tab of the program's menu). A playthrough from start
+to finish is in progress: 114 of the 136 rows of the story route are done.
 
 Long sessions have been measured (20 minutes of map jumps on a plateau, memory flat) and an image regression test
 compares three scenes — the title, the opening cutscene, Toad Town — against reference statistics on every change that
-touches the renderer. The internal resolution goes from the Switch's 900p to 1440p and 4K, with an unlocked aspect
-ratio, SMAA and AMD FSR 1 upscaling.
+touches the renderer. The internal resolution goes from the Switch's 900p to 1440p and 4K, with SMAA and AMD FSR 1
+upscaling.
 
 What changed in each version: [`CHANGELOG.md`](CHANGELOG.md) (English) and [`CHANGELOG.es.txt`](CHANGELOG.es.txt)
 (Spanish); what each release was built from: [`docs/RELEASES.md`](docs/RELEASES.md).
@@ -51,9 +51,8 @@ folder and builds the game's code for you.
 ## Controls and settings
 
 In the game, **F1 or Esc** (the Home button, or Minus + Plus on a controller) opens the menu: controls, motion,
-interface language (English / Spanish), the game's own text language, fullscreen, internal resolution, aspect ratio,
-anti-aliasing, volume and reverb. The frame rate (30 / 60 / 90 / 120 / 144 / 240, always at the game's own speed) is
-under Options, Video.
+interface language (English / Spanish), the game's own text language, fullscreen, internal resolution, anti-aliasing,
+volume and reverb. The frame rate (30 / 60 / 90 / 120 / 144 / 240, always at the game's own speed) is on its Video tab.
 
 | | Keyboard | Controller |
 |---|---|---|

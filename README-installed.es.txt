@@ -33,19 +33,21 @@ A partir de ahí, play.cmd abre la pantalla de inicio y play-with-options.cmd en
 
 Controles
 ---------
-  moverse: stick izquierdo / cruceta; teclado W A S D o las flechas
+  moverse: stick izquierdo; teclado W A S D (también la cruceta y las flechas, con "La cruceta se mueve como el stick
+           izquierdo")
   A (hablar, confirmar, atacar): botón de la derecha (Xbox B) / K
   B (cancelar): botón de abajo (Xbox A) / J
   X (objetos): botón de arriba (Xbox Y) / L      Y (mapa): botón de la izquierda (Xbox X) / I
   + (menú): Start / Intro       -: Back / Retroceso      L / R: Q / E      ZL / ZR: 1 / 3
   1000 brazos (movimiento): el giroscopio del mando; sin él, el stick derecho (arriba estira)
-  Esc o F1: el menú del programa (controles, vídeo, sonido, salir). Su pestaña Controls cambia todos los botones.
+  Esc o F1: el menú del programa (controles, vídeo, sonido, salir). Su pestaña Controles cambia todos los botones.
   F11 o Alt+Intro: pantalla completa
 
-En Opciones > Vídeo del propio juego se elige la tasa de fotogramas: 30 (como en la Switch), 60, 90, 120, 144 o 240.
-El juego va siempre a su velocidad; más tasa solo hace la imagen más fluida. El menú del programa (Esc) tiene la
-resolución interna (de 900p a 4K), la proporción de imagen, el suavizado (SMAA) y el reescalado (AMD FSR 1), el volumen
-y el idioma de la interfaz (español / inglés).
+En el menú del programa (Esc), la pestaña Vídeo elige la tasa de fotogramas: 30 (como en la Switch), 60, 90, 120, 144 o
+240. El juego va siempre a su velocidad; más tasa solo hace la imagen más fluida. La misma pestaña tiene la resolución
+interna (de 900p a 4K), el suavizado (SMAA) y el reescalado (AMD FSR 1). La tasa y la resolución se aplican la próxima
+vez que arranca el juego. El volumen está en la pestaña Sonido; el idioma de la interfaz (español / inglés) y el del
+propio juego, en la pestaña Controles.
 
 Qué puede fallar
 ----------------

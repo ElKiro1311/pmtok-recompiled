@@ -30,7 +30,7 @@ After that, play.cmd opens the start screen and play-with-options.cmd jumps stra
 
 Controls
 --------
-  move: left stick / d-pad; keyboard W A S D or the arrow keys
+  move: left stick; keyboard W A S D (the d-pad and the arrow keys too, with "D-pad moves like the left stick")
   A (talk, confirm, attack): right button (Xbox B) / K
   B (cancel): bottom button (Xbox A) / J
   X (items): top button (Xbox Y) / L      Y (map): left button (Xbox X) / I
@@ -39,10 +39,11 @@ Controls
   Esc or F1: the program's menu (controls, video, audio, quit). Its Controls tab rebinds every button.
   F11 or Alt+Enter: full screen
 
-In the game's own Options > Video you can choose the frame rate: 30 (as on the Switch), 60, 90, 120, 144 or 240. The
-game always runs at its own speed; a higher rate only makes the picture smoother. The program's menu (Esc) has the
-internal resolution (900p to 4K), the aspect ratio, anti-aliasing (SMAA) and the upscaler (AMD FSR 1), the volume and
-the interface language (English / Spanish).
+In the program's menu (Esc), the Video tab chooses the frame rate: 30 (as on the Switch), 60, 90, 120, 144 or 240. The
+game always runs at its own speed; a higher rate only makes the picture smoother. The same tab has the internal
+resolution (900p to 4K), anti-aliasing (SMAA) and the upscaler (AMD FSR 1). The frame rate and the resolution apply the
+next time the game starts. The volume is on the Audio tab; the interface language (English / Spanish) and the game's own
+text language are on the Controls tab.
 
 What could go wrong
 -------------------

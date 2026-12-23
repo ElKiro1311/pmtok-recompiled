@@ -19,13 +19,13 @@ No es un emulador.
 
 Alfa, y primera versión pública. Se ha recorrido el juego entero mapa a mapa y combate a combate: 313 de 313 mapas y
 78 combates (jefes incluidos) se ven como el original y van a los 30 fotogramas por segundo del juego, o a 60, 90, 120,
-144 o 240 con el juego a la misma velocidad (Opciones, Vídeo). Una partida de principio a fin está en marcha: 114 de
-las 136 filas de la ruta de la historia están hechas.
+144 o 240 con el juego a la misma velocidad (pestaña Vídeo del menú del programa). Una partida de principio a fin está
+en marcha: 114 de las 136 filas de la ruta de la historia están hechas.
 
 Se han medido sesiones largas (20 minutos de saltos de mapa en meseta, con la memoria plana) y una prueba de regresión
 de imagen compara tres escenas —el título, la escena inicial y Toad Town— con estadísticas de referencia en cada
-cambio que toca el renderizador. La resolución interna va de los 900p de la Switch a 1440p y 4K, con proporción de
-imagen libre, SMAA y reescalado AMD FSR 1.
+cambio que toca el renderizador. La resolución interna va de los 900p de la Switch a 1440p y 4K, con SMAA y reescalado
+AMD FSR 1.
 
 En [`CHANGELOG.es.txt`](CHANGELOG.es.txt) está lo que cambia en cada versión, en [`CHANGELOG.md`](CHANGELOG.md) lo
 mismo en inglés, y en [`docs/RELEASES.md`](docs/RELEASES.md) de qué se hizo cada versión.
@@ -53,9 +53,9 @@ compila el código del juego por ti.
 ## Controles y ajustes
 
 Dentro del juego, **F1 o Esc** (el botón Home, o Menos + Más en el mando) abre el menú: controles, movimiento, idioma
-de la interfaz (español / inglés), idioma del propio juego, pantalla completa, resolución interna, proporción de
-imagen, suavizado, volumen y reverberación. Los fotogramas por segundo (30 / 60 / 90 / 120 / 144 / 240, siempre a la
-velocidad del juego) están en Opciones, Vídeo.
+de la interfaz (español / inglés), idioma del propio juego, pantalla completa, resolución interna, suavizado, volumen y
+reverberación. Los fotogramas por segundo (30 / 60 / 90 / 120 / 144 / 240, siempre a la velocidad del juego) están en
+su pestaña Vídeo.
 
 | | Teclado | Mando |
 |---|---|---|
