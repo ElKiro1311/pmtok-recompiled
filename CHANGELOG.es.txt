@@ -1,8 +1,24 @@
-0.12.1-alpha - SE INSTALA CON RECOMPLAUNCHER, ARREGLO DEL TRADUCTOR DE SOMBREADORES Y UNA PREPARACIÓN QUE AGUANTA UN CORTE.
+0.12.1-alpha - SE INSTALA CON RECOMPLAUNCHER, EL JUEGO SALE EN EL IDIOMA DE TU WINDOWS Y LA PREPARACIÓN AGUANTA UN CORTE.
+- EL JUEGO ARRANCA EN EL IDIOMA DE TU WINDOWS: con el idioma del juego en «Automático» (como viene), toma el primer idioma de la
+  lista de Windows para el que el juego tenga textos, con su variante regional (chino: simplificado o tradicional según
+  lo diga Windows). Antes, en Windows «Auto» era siempre inglés. Para seguir en inglés, elígelo en el menú (F1 o Esc).
+- LOS HILOS DEL JUEGO SE TURNAN COMO EN LA CONSOLA: entre hilos de la misma prioridad pasa primero el que más lleva
+  esperando.
+- LAS GUÍAS COINCIDEN CON EL MENÚ: ya no anuncian la opción de relación de aspecto (quitada en la 0.9.6) y dicen dónde
+  están los fotogramas por segundo, el volumen y los idiomas.
+- VAN TODOS LOS TEXTOS DE LICENCIA: los que faltaban están ya en licenses/, y LICENSES.txt nombra cada uno.
 - RECOMPLAUNCHER: la versión lleva recomplauncher.json, así que el lanzador descarga e instala el juego, pide una vez
   esa misma carpeta ya extraída (exefs y romfs de la 1.0.0), compila el código del juego por ti y arranca el juego.
   Bajo el lanzador el programa ya no busca versiones nuevas: las instala el lanzador, y la esquina de la pantalla de
   inicio lo dice en vez de ofrecer una descarga.
+- ARREGLADO: el programa que abren RecompLauncher o un script ahora dura lo mismo que el juego, y si se cierra desde
+  fuera se cierra también el juego. Antes, en algunos arranques (uno de cada quince, más o menos) el primer proceso
+  se iba enseguida y el juego seguía suelto.
+- play-with-options.cmd ABRE LA PANTALLA DE INICIO CUANDO HAY QUE PREPARAR LOS ARCHIVOS: la primera vez, después de
+  una actualización que trae código de juego nuevo (como esta) o si la preparación se cortó. Antes, tras actualizar,
+  no hacía nada.
+- LAS GUÍAS DEL PAQUETE DICEN EL SITIO QUE HACE FALTA DE VERDAD: con tu copia del juego en el mismo disco, unos
+  8 GB la primera vez y 7,5 GB después; desde otro disco, unos 15 GB y 14 GB.
 - PREPARAR SIN VENTANA: pmtok-recomp.exe --prepare [--game=<carpeta>] hace lo mismo que el botón de la pantalla de
   inicio (comprueba la copia, la copia, construye la imagen de datos y el código del juego) e imprime su progreso, que
   es lo que ejecuta el lanzador. Lanzado otra vez contesta "Already built" en segundos, y si falla la última línea

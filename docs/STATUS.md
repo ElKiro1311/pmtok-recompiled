@@ -1,4 +1,4 @@
-## 2026-12-01 - RecompLauncher (0.12.1-alpha): the setup step without a window, and one data folder
+## 2026-12-24 - 0.12.1-alpha: RecompLauncher, the Windows language, and threads that take turns
 
 - **`--prepare [--game=<folder>]`** and **`--play <folder>`** (`runtime/main.c`): the Launcher's setup step and start.
   `runtime/ui/launcher.mm` does the setup work once for both the start screen's button and the headless run
@@ -37,12 +37,52 @@
   the command line, the CPU check and the data-folder failure print their reason as the step's last line and exit 1.
 - **Folder search and drive roots** (`runtime/ui/launcher.mm`): `find_game` never picks anything inside the data root,
   and a `--game` of `E:\` keeps its separator.
-- Measured, the way the Launcher runs it (no window, empty stdin, pipes, `PATH` = System32 + Windows,
-  `RECOMPLAUNCHER_DATA` set): setup from the player's copy 303 s the first time (296 s of it the game code), 330 s
-  and 264 s rebuilding from the copy it kept; the same command again `Already built` in 0.6 s and 0.0 s; `--play`
-  with the files gone, or only with the game code gone, exits 3 with the reason; the image test passes on both
-  installations (title 0.95 / kart 0.83 / toad 0.83 under the Launcher, 0.96 / 0.85 / 0.83 next to the exe, blacks
-  0 %, 128 s each). Package: `PMTOK-Recomp-0.12.1-alpha-Windows-x64.zip`, 85 MiB, `accad61ebd56f8d7…`.
+- **The game's language on Auto follows Windows** (`runtime/host_language.c`, `runtime/settings.c`): the first language
+  of the system's preferred list that the game has text for, with its regional variant; before, Auto was always English
+  on Windows. For Chinese, a script in the name wins over the country (`zh-Hans-HK` is `zh-CN`).
+- **Threads of the same priority are woken first come, first served** (`runtime/kernel.c`), as on the console, and
+  `CancelSynchronization` ends only `WaitSynchronization`.
+- **Every license text is in the package** and the four guides match the menu; packaging stops if a text that
+  `LICENSES.txt` names is missing.
+- **The process that was started lasts as long as the game** (`runtime/platform/windows.c: plat_exec`). When the guest
+  address range is taken, the program starts itself again (6-7 % of starts on the test PC); the first process used to
+  leave at once with code 0 while the game ran on, so a launcher took the game for closed. It now waits and exits with
+  the new process's code, and the new process is in a job that closes with the first one
+  (`KILL_ON_JOB_CLOSE`, with `SILENT_BREAKAWAY_OK` so that a browser or folder window the game opens stays), so ending
+  only the first from outside ends the game too. `tests/test_relaunch.py` forces the second start: exit codes come
+  through, inside another job or not, and nothing is left behind (with the executable of the day before, one process
+  was).
+- **`--ready <folder>`** (`runtime/platform/windows.c`): exit 0 when the game files there are ready for this version,
+  3 when they need setting up. `play-with-options.cmd` asks it and opens the start screen on 3; before, it only looked
+  for `romfs.bin`, so after an update with new game code it started `--play`, which left without a window.
+- **Disk space in the installed guides** (`README-installed*.txt`): about 8 GB the first time and 7.5 GB after with
+  the player's copy on the same drive (hard links); about 15 and 14 GB from another one.
+- Measured on 2026-12-23, the way the Launcher runs it (no window, empty stdin, `PATH` = System32 + Windows,
+  `RECOMPLAUNCHER_DATA` set), with 4 processor threads shared with other builds: setup from the player's copy 4830 s
+  the first time (about 73 s to copy and build the image, the rest the game code); the same command again
+  `Already built` in 0.2 s; the step ended while copying, while building the image and while compiling is not taken as
+  done by any of the three (`--play` exits 3); 300 starts of `--play` on a cut installation all exit 3, 19 of them
+  through a second process, and none leaves one behind.
+- Update on the same day, the 0.12.1 files copied over a 0.12.0 install with a save: the save is left as it was,
+  `romfs.bin` is not rebuilt, the start screen asks for **Set up game files**, and the new game code compiles once
+  (2036 s with 2 processor threads); after that `--prepare` answers `Already built`.
+- Played on that install and on the package's own, hidden and muted: title, the opening up to freeing Olivia, the
+  first ring battle to its end (from the 0.12.0 save, taken to the basement with a developer jump), save, close,
+  reopen and continue. `tools/regression.py` on the installed package: OK, all three scenes.
+- On 2026-12-24, one sitting of a new player on the final package, hidden and muted, the first start forced through a
+  second process: title, the castle, Olivia and Bowser freed, the first save block, save, close (exit 0, nothing left
+  running), open again and continue at that block. No crash or hang; the median frame rate was 30.
+- Setup measured again that day with the build at 8 jobs and low priority on a busy PC: exit 0, 2055 s compiling and
+  about a minute before it; at most 7.3 GiB of new disk space, 6.5 GiB when it ends.
+- `tools/live.py` and `tools/regression.py` now follow the process that really is the game, also after the second
+  start, and read the process list from Windows itself instead of PowerShell, so an install path with an accent or `ñ`
+  works (`tests/test_live_pid.py`).
+- Memory, `tools/stress.py 2 12 20 1` on the package: 123 map jumps, 0 failures, 3,219 MB at the title, median 6,663,
+  maximum 10,806 (W5C3_RoomD). The floor did not stay flat as on 30 November: about 6.1 GB, then 6.6, 7.0 and 7.3 by
+  the end of the run.
+- Against the published 0.12.0 with the same shader table and graphics cache, 10 minutes and 43 jumps each: no
+  difference that stands out from run-to-run noise (same map, 0.12.1 minus 0.12.0: median +96 MB, not growing;
+  369 MB less at the title). Past 10 minutes the two were not compared.
 
 ## 2026-11-30 - Memory over 20 minutes: a plateau the map decides, and 0.11.5 arrives at the same one
 

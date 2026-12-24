@@ -8,9 +8,12 @@
 #include <shellapi.h>
 #include <timeapi.h>
 #include <io.h>
+#include <wchar.h>
 
 #include "../platform.h"
 #include "../paths.h"
+#include "../gamelib.h"
+#include "../romfs_build.h"
 
 // ---- guest address space
 // Both ranges (the window at GUEST_LO and the alias region below it, rt.h) are reserved up front and
@@ -229,7 +232,30 @@ void plat_fatal_notice(void) {
     MessageBoxA(NULL, text, "Paper Mario: The Origami King", MB_ICONERROR | MB_OK);
 }
 
+// play-with-options.cmd asks this (--ready <folder>) before it boots straight into the game: exit 0 when the game
+// files there are ready for this version, 3 when they need setting up again (an update with new game code, a setup cut
+// half way), and the script then opens the start screen. --play can only exit then: it has no window to say so in.
+// The same three checks as --play (runtime/main.c), before any log or window.
+static void answer_ready_question(void) {
+    int argc = 0;
+    LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (argv && argc == 3 && !wcscmp(argv[1], L"--ready")) {
+        char dir[1024], path[1100];
+        if (!WideCharToMultiByte(CP_ACP, 0, argv[2], -1, dir, sizeof dir, NULL, NULL)) ExitProcess(3);
+        rt_paths_init();  // (where the exe is: a game code library can sit next to it)
+        snprintf(path, sizeof path, "%s/exefs/main", dir);
+        FILE *f = fopen(path, "rb");
+        bool ready = f != NULL;
+        if (f) fclose(f);
+        snprintf(path, sizeof path, "%s/romfs.bin", dir);
+        ready = ready && romfs_image_complete(path) && gamelib_present(dir);
+        ExitProcess(ready ? 0 : 3);
+    }
+    LocalFree(argv);
+}
+
 void plat_init(void) {
+    answer_ready_question();
     log_to_file_without_console();
     require_cpu();
     // Which ANSI page the process got: with the exe's UTF-8 manifest (runtime/platform/utf8.manifest) this is
@@ -272,7 +298,11 @@ static void append_arg(char *out, size_t cap, const char *a) {
     out[n] = 0;
 }
 
-// No exec() on Windows: start the new process with the same console / standard handles, then exit.
+// No exec() on Windows: start the new process with the same console / standard handles, wait for it, and exit with
+// its exit code. (Exiting at once ended the process a launcher, Steam or a test script started about a second in,
+// with code 0, while the game ran on in another process.) The new process goes into a job that closes with this one,
+// so ending only this process (Task Manager, a launcher's stop) ends the game too. What the game itself starts (a
+// browser, a folder window) leaves that job: it is not ours to end. The compilers have a job of their own (below).
 void plat_exec(char *const argv[]) {
     STARTUPINFOW si = {.cb = sizeof si};
     PROCESS_INFORMATION pi;
@@ -280,19 +310,30 @@ void plat_exec(char *const argv[]) {
     fflush(stdout);
     fflush(stderr);
     if (!argv) {
-        ok = CreateProcessW(NULL, GetCommandLineW(), NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi);
+        ok = CreateProcessW(NULL, GetCommandLineW(), NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi);
     } else {
         static char cmd[32768];
         cmd[0] = 0;
         for (int i = 0; argv[i]; i++) append_arg(cmd, sizeof cmd, argv[i]);
         static wchar_t wcmd[32768];
         MultiByteToWideChar(CP_UTF8, 0, cmd, -1, wcmd, 32768);
-        ok = CreateProcessW(NULL, wcmd, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi);
+        ok = CreateProcessW(NULL, wcmd, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi);
     }
     if (!ok) return;
+    HANDLE job = CreateJobObjectW(NULL, NULL);  // (not inherited: it closes when this process ends, however it ends)
+    if (job) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION li = {0};
+        li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, &li, sizeof li);
+        AssignProcessToJobObject(job, pi.hProcess);  // (also inside a launcher's job: Windows 8 and later nest them)
+    }
+    ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 1;
+    if (!GetExitCodeProcess(pi.hProcess, &code)) code = 1;
     CloseHandle(pi.hProcess);
-    ExitProcess(0);
+    ExitProcess(code);
 }
 
 // ---- diagnostics

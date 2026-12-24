@@ -34,39 +34,75 @@ LOG = os.path.join(LIVE, "game.log") if os.environ.get("LIVE_DIR") else os.path.
 PIDF = os.path.join(LIVE, "live.pid") if os.environ.get("LIVE_DIR") else os.path.join(ROOT, "build", "live.pid")
 
 
-def game_pids():
-    """PIDs of the live pmtok-recomp.exe of THIS folder (Get-Process: id + path).
+def game_procs(exe_dir=None):
+    """{pid: parent pid} of the live pmtok-recomp.exe of one folder (this one's by default).
 
-    23c: the tasklist CSV does not give the path, and without filtering by folder stop() could kill a
-    game from another place (or let two games be open at once).
+    23c: without filtering by folder, stop() could kill a game from another place (or let two games be open
+    at once). Read from a process snapshot, not from PowerShell: paths with accents come through whole.
     """
-    try:
-        out = subprocess.run(
-            ["powershell", "-NoProfile", "-Command",
-             "Get-Process pmtok-recomp -ErrorAction SilentlyContinue | "
-             "ForEach-Object { \"$($_.Id)|$($_.Path)\" }"],
-            capture_output=True, text=True, timeout=20).stdout
-    except Exception:
-        return set()
-    pids = set()
-    for line in out.splitlines():
-        pid, sep, path = line.partition("|")
-        if not sep:
-            continue
-        try:
-            pid = int(pid.strip())
-        except ValueError:
-            continue
-        if os.path.dirname(os.path.abspath(path.strip())).lower() == EXE_DIR:
-            pids.add(pid)
-    return pids
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):  # PROCESSENTRY32W
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD),
+                    ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
+                    ("pcPriClassBase", wintypes.LONG), ("dwFlags", wintypes.DWORD),
+                    ("szExeFile", wintypes.WCHAR * 260)]
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.Process32FirstW.argtypes = k.Process32NextW.argtypes = (wintypes.HANDLE, ctypes.POINTER(Entry))
+    k.QueryFullProcessImageNameW.argtypes = (wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                                             ctypes.POINTER(wintypes.DWORD))
+    k.CloseHandle.argtypes = (wintypes.HANDLE,)
+    want = (exe_dir or EXE_DIR).lower()
+    procs = {}
+    snap = k.CreateToolhelp32Snapshot(2, 0)  # TH32CS_SNAPPROCESS
+    entry = Entry(dwSize=ctypes.sizeof(Entry))
+    more = k.Process32FirstW(snap, ctypes.byref(entry))
+    while more:
+        if entry.szExeFile.lower() == "pmtok-recomp.exe":
+            h = k.OpenProcess(0x1000, False, entry.th32ProcessID)  # PROCESS_QUERY_LIMITED_INFORMATION
+            if h:
+                path, size = ctypes.create_unicode_buffer(32768), wintypes.DWORD(32768)
+                if k.QueryFullProcessImageNameW(h, 0, path, ctypes.byref(size)) \
+                        and os.path.dirname(os.path.abspath(path.value)).lower() == want:
+                    procs[entry.th32ProcessID] = entry.th32ParentProcessID
+                k.CloseHandle(h)
+        more = k.Process32NextW(snap, ctypes.byref(entry))
+    k.CloseHandle(snap)
+    return procs
+
+
+def real_pid(root, procs):
+    """The process that really runs the game started as `root`, from game_procs().
+
+    When the game's address range is taken the program starts again as a new process and the first one waits for it
+    (runtime/platform/windows.c: plat_exec): the game is the last of that chain. None: nothing of it is alive.
+    """
+    pid = root
+    for _ in procs:
+        child = next((p for p, parent in procs.items() if parent == pid), None)
+        if child is None:
+            break
+        pid = child
+    return pid if pid in procs else None
+
+
+def game_pids():
+    """PIDs of the live pmtok-recomp.exe of THIS folder."""
+    return set(game_procs())
 
 
 def my_pid():
+    """PID of the game of the saved start (the one to measure, pin or attach to)."""
     try:
-        return int(open(PIDF).read().strip())
+        root = int(open(PIDF).read().strip())
     except Exception:
         return None
+    return real_pid(root, game_procs()) or root
 
 
 def read_done():
@@ -193,22 +229,14 @@ def do_start(seg):
     with open(LOG, "wb") as lf:
         p = subprocess.Popen([EXE, os.path.join(ROOT, "extracted")],
                              cwd=ROOT, stdout=lf, stderr=subprocess.STDOUT, env=env)
-    # follow the real PID: the game may re-exec (plat_exec) and another process is left
-    pid, adopted = p.pid, False
-    deadline = time.time() + 6  # with EOWRECOMP_NO_LAUNCHER=1 it does not re-exec; if it dies, it dies early
+    # the game may start itself again (plat_exec, at once): wait a little, then follow the chain to the real one
+    deadline = time.time() + 6
     while time.time() < deadline:
         time.sleep(0.5)
-        if not adopted and p.poll() is not None:
-            extra = [x for x in game_pids() if x not in before and x != p.pid]
-            if extra:
-                pid, adopted = sorted(extra)[0], True
-                break
+        if p.poll() is not None and not game_pids() - before:
             print("the game died early; check the log")
             return 1
-        if adopted and pid in game_pids():
-            break
-    else:
-        pid = p.pid
+    pid = real_pid(p.pid, game_procs()) or p.pid
     with open(PIDF, "w") as f:
         f.write(str(pid))
     print(f"live: pid {pid} (folder {LIVE})")

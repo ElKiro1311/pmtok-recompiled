@@ -15,8 +15,10 @@ Qué hace falta
 * Windows 10 u 11 de 64 bits, un procesador con AVX2 (Intel Haswell / AMD Excavator, 2013 o posterior).
 * Una tarjeta gráfica con Vulkan 1.3 y 4 GB o más de memoria de vídeo.
 * Tu propia copia del juego ya extraída, versión 1.0.0: una carpeta con "exefs" y "romfs".
-* Unos 8 GB libres junto a esta carpeta la primera vez (se copian los archivos del juego y se compila el código),
-  2 GB después.
+* Sitio libre en el disco donde lo descomprimas: unos 8 GB la primera vez, y después quedan ocupados unos 7,5 GB (una
+  imagen de datos de 6,8 GB creada con los archivos del juego, el programa, el código del juego y la caché de
+  sombreadores). Eso, con tu copia del juego en el mismo disco: sus archivos se enlazan, no se copian. Desde otro disco
+  también se copian: unos 15 GB la primera vez y 14 GB después.
 
 La primera vez
 --------------
@@ -25,11 +27,13 @@ La primera vez
 3. Game files folder (carpeta de los archivos del juego): elige la carpeta con tus "exefs" y "romfs". Comprueba que
    sea la versión 1.0.0.
 4. Set up game files (preparar los archivos): copia los archivos junto al programa, crea los datos del juego y luego
-   compila el código del juego para tu procesador. Tarda de 10 a 20 minutos, una sola vez. Deja la ventana abierta
+   compila el código del juego para tu procesador. Tarda de 10 a 30 minutos en un PC reciente de 8 núcleos, más en uno antiguo, una sola vez. Deja la ventana abierta
    hasta que diga que los archivos están listos.
 5. PLAY (jugar).
 
-A partir de ahí, play.cmd abre la pantalla de inicio y play-with-options.cmd entra directamente al juego.
+A partir de ahí, play.cmd abre la pantalla de inicio y play-with-options.cmd entra directamente al juego. Cuando hay que
+preparar los archivos otra vez (por ejemplo, tras una actualización con código del juego nuevo), play-with-options.cmd
+abre la pantalla de inicio.
 
 Controles
 ---------
@@ -53,7 +57,8 @@ Qué puede fallar
 ----------------
 * "No game files found in that folder": elige la carpeta que contiene "exefs" y "romfs", no el paquete del juego.
 * "Wrong version of the game": este port necesita la 1.0.0, sin actualizaciones.
-* La primera compilación necesita unos 2 GB libres y unos minutos por módulo; deja la ventana abierta.
+* La preparación necesita el sitio libre que se dice arriba; deja la ventana abierta mientras trabaja. Si se corta
+  (o se llena el disco), libera sitio y vuelve a pulsar Set up game files: rehace solo lo que falta.
 * Algunos mapas necesitan la preparación propia de la historia y pueden caer si se entra sin ella (W6C2_MainHall,
   W6C2_GrowRoom desde una partida que aún va por el principio).
 * Solo está probado Windows con Vulkan.

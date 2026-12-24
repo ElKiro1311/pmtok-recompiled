@@ -20,6 +20,9 @@
 import os, subprocess, sys, time, json
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import live  # noqa: E402  (the process list)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Another executable can be tested (e.g. the broken one of a worktree) without touching this one.
 EXE = os.path.abspath(os.environ.get("EOWRECOMP_EXE", os.path.join(ROOT, "build", "pmtok-recomp.exe")))
@@ -48,12 +51,6 @@ BLACKS_MAX = 0.35      # 23c: fraction of pixels with luma < 10
 HF_LIMIT = {"title": 6.0, "kart": 6.0, "toad": 6.0}
 HF_DEFAULT = 6.0
 
-def powershell():
-    """powershell by its full path: the launcher's PATH (System32 + Windows only) has no WindowsPowerShell in it."""
-    p = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0",
-                     "powershell.exe")
-    return p if os.path.exists(p) else "powershell"
-
 def game_pids():
     """PIDs of the live pmtok-recomp.exe of THIS folder (the one of the exe this script launches).
 
@@ -61,23 +58,7 @@ def game_pids():
     games (that is why two were left open and the PC ran out of memory); and the PIDs must be
     filtered by path so games from other places are not touched.
     """
-    out = subprocess.run(
-        [powershell(), "-NoProfile", "-Command",
-         "Get-Process pmtok-recomp -ErrorAction SilentlyContinue | "
-         "ForEach-Object { \"$($_.Id)|$($_.Path)\" }"],
-        capture_output=True, text=True, timeout=20).stdout
-    pids = []
-    for l in out.splitlines():
-        pid, sep, path = l.partition("|")
-        if not sep:
-            continue
-        try:
-            pid = int(pid.strip())
-        except ValueError:
-            continue
-        if os.path.dirname(os.path.abspath(path.strip())).lower() == EXE_DIR:
-            pids.append(pid)
-    return sorted(pids)
+    return sorted(live.game_procs(EXE_DIR))
 
 def my_pid():
     try:
@@ -276,21 +257,14 @@ def main():
         with open(LOG, "wb") as lf:
             p = subprocess.Popen(args,
                                  cwd=ROOT if os.environ.get("REG_DIR") else EXE_ROOT, stdout=lf, stderr=subprocess.STDOUT, env=env)
-        pid, adopted = p.pid, False  # the game may re-exec (plat_exec) and another process is left
+        # the game may start itself again (plat_exec) and the first process waits for it: follow the chain
         deadline = time.time() + 40
         while time.time() < deadline:
             time.sleep(1.0)
-            if not adopted and p.poll() is not None:
-                extra = [x for x in game_pids() if x not in before and x != p.pid]
-                if extra:
-                    pid, adopted = sorted(extra)[0], True
-                    break
+            if p.poll() is not None and not set(game_pids()) - set(before):
                 print("the game died early; check build/regression.log")
                 return 1
-            if adopted and pid in game_pids():
-                break
-        else:
-            pid = p.pid
+        pid = live.real_pid(p.pid, live.game_procs(EXE_DIR)) or p.pid
         with open(PIDF, "w") as f:
             f.write(str(pid))
         time.sleep(30)  # the title settles at ~30 s (startup log)

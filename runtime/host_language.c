@@ -16,12 +16,13 @@ static size_t subtag(const char *s, char *out, size_t cap) {
 // One locale as the game's code, or NULL when the game has no text for that language.
 static const char *game_code(const char *s) {
     char lang[4], tag[8], region[8] = "";
-    bool hant = false;
+    bool hant = false, hans = false;
     s += subtag(s, lang, sizeof lang);
     while (*s == '-' || *s == '_') {  // script and region, in the order they come
         size_t n = subtag(++s, tag, sizeof tag);
         if (n == 1) break;  // an extension ("de-DE-u-co-phonebk"): what follows is no region
         if (!strcmp(tag, "hant")) hant = true;
+        else if (!strcmp(tag, "hans")) hans = true;
         else if ((n == 2 || n == 3) && !*region) strcpy(region, tag);
         s += n;
     }
@@ -29,8 +30,9 @@ static const char *game_code(const char *s) {
     if (!strcmp(lang, "en")) return !strcmp(region, "gb") ? "en-GB" : "en-US";
     if (!strcmp(lang, "fr")) return !strcmp(region, "ca") ? "fr-CA" : "fr";
     if (!strcmp(lang, "pt")) return "pt-BR";  // (the game's only Portuguese)
-    if (!strcmp(lang, "zh"))  // traditional: the script, or where it is the one written
-        return hant || !strcmp(region, "tw") || !strcmp(region, "hk") || !strcmp(region, "mo") ? "zh-TW" : "zh-CN";
+    if (!strcmp(lang, "zh"))  // the script when the system names it; else traditional where it is the one written
+        return hant || (!hans && (!strcmp(region, "tw") || !strcmp(region, "hk") || !strcmp(region, "mo"))) ? "zh-TW"
+                                                                                                           : "zh-CN";
     static const char *const one[] = {"ja", "de", "it", "nl", "ru", "ko"};  // (one kind of each in the game)
     for (size_t i = 0; i < sizeof one / sizeof *one; i++)
         if (!strcmp(lang, one[i])) return one[i];

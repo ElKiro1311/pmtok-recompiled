@@ -1,14 +1,31 @@
 # Changelog
 
-## [0.12.1-alpha] - 2026-12-01
+## [0.12.1-alpha] - 2026-12-24
 
-**Installs from RecompLauncher, a shader translator fix, and a setup step that survives a cancel**
+**Installs from RecompLauncher, the game in your Windows language, and a setup step that survives a cancel**
 
+- **The game starts in your Windows language**: with the game's language on Auto (the default), it now takes the first language in
+  Windows' own list that the game has text for, with its regional variant (Chinese: simplified or traditional as Windows
+  names it). Before, Auto was always English on Windows. To keep English, pick it in the menu (F1 or Esc).
+- **The game's threads take turns as on the console**: among threads of the same priority, the one that has waited
+  longest now goes first.
+- **The guides match the menu**: they no longer announce the aspect ratio option (removed in 0.9.6) and say where the
+  frame rate, the volume and the languages are.
+- **Every license text is in the package**: the ones that were missing are now in `licenses/`, and `LICENSES.txt` names
+  each one.
 - **RecompLauncher**: the release carries `recomplauncher.json`, so the Launcher downloads and installs the game, asks
   once for that same extracted folder (`exefs` and `romfs` of version 1.0.0), builds the game's code on the player's PC
   and starts the game itself, with the game's own settings on its page. Under the Launcher the program no longer looks
   for a newer release (the Launcher installs it), and the corner of the start screen says so instead of offering a
   download.
+- **Fixed: the program that RecompLauncher or a script starts now lasts as long as the game**, and ending it from
+  outside ends the game too. Before, on some starts (about one in fifteen) the first process left at once and the game
+  went on by itself.
+- **`play-with-options.cmd` opens the start screen when the game files need setting up**: the first time, after an
+  update that brings new game code (this one does) or when the setup was cut short. Before, after an update, it did
+  nothing.
+- **The guides in the package give the real disk space**: with your copy of the game on the same drive, about 8 GB the
+  first time and 7.5 GB after; from another drive, about 15 GB and 14 GB.
 - **Setting the game up without a window**: `pmtok-recomp.exe --prepare [--game=<folder>]` does what the start screen's
   button does (checks the copy, copies it, builds the data image and the game's code) and prints its progress, which is
   what the Launcher runs. Run again, it answers "Already built" in seconds; if it fails, its last line says why in words

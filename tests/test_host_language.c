@@ -22,7 +22,7 @@ static const struct { const char *list[4]; const char *want; } T[] = {
     // Chinese: traditional in Taiwan, Hong Kong, Macao or with the Hant script
     {{"zh_HK"}, "zh-TW"}, {{"zh_MO"}, "zh-TW"}, {{"zh_Hant"}, "zh-TW"}, {{"zh_Hant_TW"}, "zh-TW"},
     {{"zh-Hant-HK"}, "zh-TW"}, {{"zh_Hant_US"}, "zh-TW"}, {{"zh"}, "zh-CN"}, {{"zh_SG"}, "zh-CN"},
-    {{"zh_Hans"}, "zh-CN"}, {{"zh_Hans_CN"}, "zh-CN"}, {{"zh-Hans-SG"}, "zh-CN"},
+    {{"zh_Hans"}, "zh-CN"}, {{"zh_Hans_CN"}, "zh-CN"}, {{"zh-Hans-SG"}, "zh-CN"}, {{"zh-Hans-HK"}, "zh-CN"},
     // as Windows names them
     {{"es-MX"}, "es-419"}, {{"en-GB"}, "en-GB"}, {{"fr-CA"}, "fr-CA"}, {{"zh-Hant-TW"}, "zh-TW"},
     {{"zh-Hant-US"}, "zh-TW"}, {{"zh-Hans-CN"}, "zh-CN"}, {{"ca-ES-valencia", "es-ES"}, "es"},

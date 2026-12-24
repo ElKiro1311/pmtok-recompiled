@@ -15,7 +15,10 @@ What you need
 * 64-bit Windows 10 or 11, a CPU with AVX2 (Intel Haswell / AMD Excavator, 2013 or newer).
 * A graphics card with Vulkan 1.3 and 4 GB or more of video memory.
 * Your own extracted copy of the game, version 1.0.0: a folder holding "exefs" and "romfs".
-* About 8 GB free next to this folder the first time (the game's files are copied and the code built), 2 GB after.
+* Free disk space where you unzip this: about 8 GB the first time, and about 7.5 GB stays in use after that (a 6.8 GB
+  data image built from the game's files, the program, the game code and the shader cache). That is with your copy of
+  the game on the same drive: its files are linked, not copied. From another drive they are copied too: about 15 GB
+  the first time, 14 GB after.
 
 First time
 ----------
@@ -23,10 +26,11 @@ First time
 2. Double-click play.cmd. The start screen opens.
 3. Game files folder: choose the folder with your "exefs" and "romfs". It checks that it is version 1.0.0.
 4. Set up game files: it copies them next to the program, builds the game's data and then the game's code for your
-   CPU. This takes 10 to 20 minutes, once. Leave the window open until it says the game files are ready.
+   CPU. This takes 10 to 30 minutes on a recent 8-core PC, longer on older ones, once. Leave the window open until it says the game files are ready.
 5. PLAY.
 
-After that, play.cmd opens the start screen and play-with-options.cmd jumps straight into the game.
+After that, play.cmd opens the start screen and play-with-options.cmd jumps straight into the game. When the game files
+need setting up again (after an update with new game code, for instance), play-with-options.cmd opens the start screen.
 
 Controls
 --------
@@ -49,7 +53,8 @@ What could go wrong
 -------------------
 * "No game files found in that folder": choose the folder that holds "exefs" and "romfs", not the game package.
 * "Wrong version of the game": this port needs 1.0.0, without updates.
-* The first build needs about 2 GB free and a few minutes per module; keep the window open.
+* The setup needs the free space given above; keep the window open while it works. If it stops half way (or the disk
+  fills up), free some space and press Set up game files again: it redoes only what is missing.
 * Some maps need the story's own setup and can crash if entered without it (W6C2_MainHall, W6C2_GrowRoom from a save
   that is still early in the game).
 * Only Windows with Vulkan is tested.
