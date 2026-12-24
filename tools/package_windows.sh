@@ -175,4 +175,4 @@ ms "build/dist/$NAME.zip ($(du -h "$DIST/$NAME.zip" | cut -f1))"
 cat "$DIST/$NAME.zip.sha256"
 
 echo "== scan (personal data, game files)"
-bash tools/scan_package.sh "$STAGE" || true
+bash tools/scan_package.sh "$STAGE" || { echo "package: scan found something that must not be in the package (see above)"; exit 1; }
