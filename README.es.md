@@ -2,7 +2,7 @@
 
 [English](README.md) · **Español**
 
-<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+<a href="https://recomplauncher.com/game/pmtok-recompiled"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 Port no oficial de **Paper Mario: The Origami King** (Nintendo Switch, 2020, versión 1.0.0) a **Windows** mediante
 recompilación estática: el programa del juego se traduce a C, se compila para el procesador de tu PC y se ejecuta
