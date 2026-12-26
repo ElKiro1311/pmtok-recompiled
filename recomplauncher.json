@@ -16,7 +16,7 @@
   "prepare": {
     "program": ["pmtok-recomp.exe"],
     "args": ["--prepare", "--game={input:game}"],
-    "label": "Copying your game and building its code on this PC (about 5 minutes, once per version)",
+    "label": "Copying your game and building its code on this PC (10 to 30 minutes on a recent 8-core PC, longer on older ones, once)",
     "done": ["{data}/extracted/romfs.bin", "{data}/extracted/eowgame.dll"],
     "keeps_copy": true
   },

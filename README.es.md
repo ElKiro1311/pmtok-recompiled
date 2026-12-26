@@ -22,9 +22,10 @@ Alfa, y primera versión pública. Se ha recorrido el juego entero mapa a mapa y
 144 o 240 con el juego a la misma velocidad (pestaña Vídeo del menú del programa). Una partida de principio a fin está
 en marcha: 114 de las 136 filas de la ruta de la historia están hechas.
 
-Se han medido sesiones largas (20 minutos de saltos de mapa en meseta, con la memoria plana) y una prueba de regresión
-de imagen compara tres escenas —el título, la escena inicial y Toad Town— con estadísticas de referencia en cada
-cambio que toca el renderizador. La resolución interna va de los 900p de la Switch a 1440p y 4K, con SMAA y reescalado
+Se han medido sesiones largas (20 minutos de saltos de mapa: la memoria sube a escalones hasta un suelo de unos
+7,3 GB al final, con picos de hasta unos 10,8 GB según el mapa, y no está demostrado que se quede en una meseta) y
+una prueba de regresión de imagen compara tres escenas —el título, la
+escena inicial y Toad Town— con estadísticas de referencia en cada cambio que toca el renderizador. La resolución interna va de los 900p de la Switch a 1440p y 4K, con SMAA y reescalado
 AMD FSR 1.
 
 En [`CHANGELOG.es.txt`](CHANGELOG.es.txt) está lo que cambia en cada versión, en [`CHANGELOG.md`](CHANGELOG.md) lo
@@ -35,11 +36,11 @@ mismo en inglés, y en [`docs/RELEASES.md`](docs/RELEASES.md) de qué se hizo ca
 **El paquete de la versión.** Descarga `PMTOK-Recomp-<versión>-Windows-x64.zip` de la
 [última versión](https://github.com/ElKiro1311/pmtok-recompiled/releases/latest) y descomprímelo donde puedas
 escribir (no en Archivos de programa). Haz doble clic en **`play.cmd`**: abre la pantalla de inicio, donde eliges la
-carpeta con tu juego ya extraído. La primera vez compila el código del juego para tu PC, una sola vez: unos 4-5
-minutos en una CPU de sobremesa moderna de 16 hilos (lo que mide la máquina de pruebas de este proyecto), y más en una
-más lenta — calcula aproximadamente un minuto más por cada dos hilos menos, de modo que un portátil de 4 núcleos de
-hacia 2015 tarda unos 15 minutos. Necesita Windows 10 u 11 de 64 bits, un procesador con AVX2 (2013 o posterior) y una
-tarjeta gráfica con Vulkan 1.3.
+carpeta con tu juego ya extraído. La primera vez compila el código del juego para tu PC: de 10 a 30 minutos en un PC
+reciente de 8 núcleos, más en uno antiguo, una sola vez. Sitio libre en el disco donde lo descomprimas: unos 8 GB la
+primera vez, y después quedan ocupados unos 7,5 GB, con tu copia del juego en el mismo disco (sus archivos se enlazan,
+no se copian); desde otro disco, unos 15 GB la primera vez y 14 GB después, porque sus archivos también se copian.
+Necesita Windows 10 u 11 de 64 bits, un procesador con AVX2 (2013 o posterior) y una tarjeta gráfica con Vulkan 1.3.
 
 `play-with-options.cmd` arranca el juego directamente una vez preparados los archivos. Solo hay que darle las
 **carpetas `exefs` y `romfs` de la versión 1.0.0** (o la carpeta que las contiene); un `romfs.bin` suelto también

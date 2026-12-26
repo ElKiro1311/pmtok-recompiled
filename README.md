@@ -22,9 +22,10 @@ Alpha, and the first public version. The whole game has been walked through map 
 60, 90, 120, 144 or 240 with the game at the same speed (the Video tab of the program's menu). A playthrough from start
 to finish is in progress: 114 of the 136 rows of the story route are done.
 
-Long sessions have been measured (20 minutes of map jumps on a plateau, memory flat) and an image regression test
-compares three scenes — the title, the opening cutscene, Toad Town — against reference statistics on every change that
-touches the renderer. The internal resolution goes from the Switch's 900p to 1440p and 4K, with SMAA and AMD FSR 1
+Long sessions have been measured (20 minutes of map jumps: memory rises in steps to a floor of about 7.3 GB by
+the end, with peaks up to about 10.8 GB depending on the map, and it has not been shown to level off) and an image
+regression test compares three scenes — the title, the opening cutscene,
+Toad Town — against reference statistics on every change that touches the renderer. The internal resolution goes from the Switch's 900p to 1440p and 4K, with SMAA and AMD FSR 1
 upscaling.
 
 What changed in each version: [`CHANGELOG.md`](CHANGELOG.md) (English) and [`CHANGELOG.es.txt`](CHANGELOG.es.txt)
@@ -35,9 +36,10 @@ What changed in each version: [`CHANGELOG.md`](CHANGELOG.md) (English) and [`CHA
 **The release package.** Download `PMTOK-Recomp-<version>-Windows-x64.zip` from the
 [latest release](https://github.com/ElKiro1311/pmtok-recompiled/releases/latest) and unzip it anywhere you can write
 to (not Program Files). Double-click **`play.cmd`**: it opens the start screen, where you pick the folder with your
-extracted game files. The first time, it builds the game's code for your PC, once: about 4-5 minutes on a modern
-16-thread desktop CPU (what this project's test machine measures), and longer on a slower one — count on roughly a
-minute per two threads less, so a 2015-vintage quad-core laptop takes around 15 minutes. It needs
+extracted game files. The first time, it builds the game's code for your PC — 10 to 30 minutes on a recent 8-core PC,
+longer on older ones, once. Free disk space where you unzip it: about 8 GB the first time, and about 7.5 GB stays in
+use after that, with your copy of the game on the same drive (its files are linked, not copied); from another drive,
+about 15 GB the first time and 14 GB after, because its files are copied too. It needs
 64-bit Windows 10 or 11, a CPU with AVX2 (2013 or newer) and a graphics card with Vulkan 1.3.
 
 `play-with-options.cmd` starts the game directly once the files are ready. You only need to give it the **`exefs` and

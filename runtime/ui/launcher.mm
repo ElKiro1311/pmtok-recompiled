@@ -224,7 +224,12 @@ static void set_job(const std::string &s, bool failed = false, const std::string
     if (!failed) prepare_job(s.c_str());  // (--prepare: the same step, on stdout)
 }
 
-// Setup failures: a short headline and what to do next (also EOWRECOMP_LAUNCHER_SHOT=<f>:fail<1-5>, screenshots)
+// Setup failures: a short headline and what to do next (also EOWRECOMP_LAUNCHER_SHOT=<f>:fail<1-5>, screenshots).
+// The free-space figures are the measured first-setup peak (task 0480): about 8 GB where the program is when the
+// player's copy is on the same drive (files hard-linked there, plus the 6.8 GB data image), and about 15 GB from
+// another drive (the files are copied too, on top of the image). The peak already includes the build folder that
+// is deleted when the game code is built; the FAIL_BUILD hint below keeps 2 GB for that step alone, with margin
+// over the measured ~0.8 GiB transient.
 enum { FAIL_NOT_FOUND = 1, FAIL_COPY, FAIL_VERSION, FAIL_MISSING, FAIL_BUILD };
 static void set_failure(int k) {
     static const char *const head[] = {"", "No game files found in that folder", "Setup didn't finish",
@@ -233,7 +238,8 @@ static void set_failure(int k) {
     static const char *const hint[] = {
         "",
         "Choose the folder that holds the exefs and romfs folders.",
-        "Make sure there's about 12 GB free and try again.",
+        "Make sure there's about 8 GB free where the program is (about 15 GB if your game copy is on another drive) "
+        "and try again.",
         "PMTOK Recomp needs version 1.0.0 of the game, without updates.",
         "Some files are missing. Choose the folder again; if it happens again, copy your extracted game files again.",
         "Make sure there's about 2 GB free and try again. If it keeps happening, report it on GitHub."};
@@ -580,10 +586,10 @@ static std::string prepare_failure_text(int kind, const std::string &detail) {
                (detail.empty() ? std::string(".") : " (its exefs/main has build ID " + detail + ").");
     case FAIL_COPY:
         if (detail.find("disk full") != std::string::npos || detail.find("can't write") != std::string::npos)
-            return "Not enough free space: this needs about 13 GB free on the game's drive, and the same again while "
-                   "it copies. Free some up and set the game up again.";
-        return "The game files couldn't be copied: make sure there's about 13 GB free on the game's drive, and that "
-               "your extracted copy is complete.";
+            return "Not enough free space: this needs about 8 GB free where the program is (about 15 GB if your game "
+                   "copy is on another drive). Free some up and set the game up again.";
+        return "The game files couldn't be copied: make sure there's about 8 GB free where the program is (about 15 GB "
+               "if your game copy is on another drive), and that your extracted copy is complete.";
     case FAIL_MISSING:
         return "The game's files are missing from this installation: set the game up again with your own copy (the "
                "exefs and romfs folders of version 1.0.0).";
