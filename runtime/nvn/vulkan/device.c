@@ -928,7 +928,7 @@ void backend_present(NvnTexture *t) {
                 gap_n, gap_16, gap_24, gap_36, gap_50, gap_100,
                 gap_n ? (double)gap_36 / (double)gap_n * 100.0 : 0.0, game_level_name(), renderer_stats());
         gap_n = gap_16 = gap_24 = gap_36 = gap_50 = gap_100 = 0;
-        extern void vk_mem_report(double now);  // fix 22.3: RSS + breakdown every ~1 min
+        extern void vk_mem_report(double now);  // fix 22.3: RSS + breakdown every ~10 s
         vk_mem_report(now);
         extern void mmap_report(void);  // fix 25-D: MEM_COMMIT deltas per AllocationBase
         mmap_report();

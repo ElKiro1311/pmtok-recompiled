@@ -253,6 +253,19 @@ static void shadow_ref(uint64_t guest, int delta) {
     pthread_mutex_unlock(&g_shadow_lock);
 }
 
+// [mem] line: bytes of the command shadows. `live`: what the table's shadows have backed; `replaced`: the ones a
+// bigger chunk replaced, still waiting for the TTL, counted whole (an upper bound: what they had backed is not kept).
+void nvn_shadow_bytes(uint64_t *live, uint64_t *replaced) {
+    uint64_t l = 0, r = 0;
+    pthread_mutex_lock(&g_shadow_lock);
+    for (uint64_t i = 0; i < g_shadow_cap; i++)
+        if (g_shadow[i].guest > SHADOW_TOMB) l += g_shadow[i].done;
+    for (int i = 0; i < n_shadow_dead; i++) r += shadow_dead[i].size * CMD_SHADOW;
+    pthread_mutex_unlock(&g_shadow_lock);
+    *live = l;
+    *replaced = r;
+}
+
 // Memory for the first `need` bytes of the chunk being recorded into.
 static void shadow_back(NvnCmdBuf *cb, uint64_t need) {
     if (need <= cb->hdone) return;

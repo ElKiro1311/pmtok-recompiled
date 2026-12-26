@@ -657,6 +657,7 @@ bool vk_mem_wait(VkResult r, int *tries) {
 typedef struct { VkBuffer buf; VmaAllocation mem; uint8_t *ptr; uint64_t size, used, seq; } Chunk;
 static Chunk *chunks;
 static int nchunks, active = -1;
+static uint64_t ring_peak;  // [mem]: the most bytes the ring has held at once
 
 static int new_chunk(uint64_t size) {
     chunks = realloc(chunks, (nchunks + 1) * sizeof *chunks);
@@ -686,6 +687,9 @@ static int new_chunk(uint64_t size) {
         LOG("[vk] transient ring: memory type %u (%s%s%s)\n", info.memoryType, f & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT ? "device-local " : "system memory ",
             f & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT ? "host-visible " : "", f & VK_MEMORY_PROPERTY_HOST_CACHED_BIT ? "cached" : "");
     }
+    uint64_t total = 0;  // [mem]: (the new chunk included)
+    for (int i = 0; i <= nchunks; i++) total += chunks[i].size;
+    if (total > ring_peak) ring_peak = total;
     return nchunks++;
 }
 
@@ -6046,14 +6050,16 @@ void backend_execute(uint64_t handle) {
 }
 
 // ==================================================== [mem] fix 22.3 ====================
-// The process grew from 1.7 to 6.3 GB in 20 min (measured in review). [mem] line every ~1 min
-// (one every other fps line): process RSS + a breakdown per component to see what grows without a ceiling:
+// The process grew from 1.7 to 6.3 GB in 20 min (measured in review). [mem] line every ~10 s
+// (with the fps line): process RSS + a breakdown per component to see what grows without a ceiling:
 // VMA (Vulkan memory allocations per type), live textures/targets (g_tex_bytes), vertex
 // cache (vc_bytes, already with a VC_BUDGET) and SPIR-V kept per program (spv, for the
-// hung-pipeline dump).
+// hung-pipeline dump). After those: every program and pipeline in the tables, the transient ring
+// and its peak, the command shadows (cmdbuf.c) and, per memory type, bytes used / bytes of the
+// blocks holding them (the difference is memory asked for and not used).
 void vk_mem_report(double now) {
     static double last;
-    if (now - last < 60.0) return;
+    if (now - last < 10.0) return;
     last = now;
     PROCESS_MEMORY_COUNTERS_EX pmc = {.cb = sizeof pmc};  // EX: PrivateUsage (mingw does not give it in the base one)
     unsigned long long rss = 0;
@@ -6074,22 +6080,39 @@ void vk_mem_report(double now) {
     extern _Atomic int g_tex_imgs;
     extern uint64_t kernel_heap_size(void), kernel_phys_mapped(void);  // guest (kernel.c)
     unsigned long long spv = 0;
-    int progs_ready = 0;
+    int progs_ready = 0, progs_total = 0, pipes = 0;
     for (int i = 0; i < PROG_TAB; i++)
         if (prog_tab[i].prog) {
+            progs_total++;
             spv += prog_tab[i].prog->spvn[0] + prog_tab[i].prog->spvn[1];
             if (atomic_load(&prog_tab[i].prog->state) == 1) progs_ready++;
         }
+    for (int i = 0; i < PIPE_TAB; i++)
+        if (pipe_tab[i].pipe) pipes++;
+    unsigned long long ring = 0;  // (same thread as new_chunk and ring_retire)
+    for (int i = 0; i < nchunks; i++) ring += chunks[i].size;
+    extern void nvn_shadow_bytes(uint64_t *live, uint64_t *replaced);  // (cmdbuf.c)
+    uint64_t shadows = 0, shadows_replaced = 0;
+    nvn_shadow_bytes(&shadows, &shadows_replaced);
+    char types[VK_MAX_MEMORY_TYPES * 40] = "";  // " <type> <used>/<blocks>" for each type with blocks
+    for (uint32_t i = 0, n = 0; i < mp.memoryTypeCount; i++)
+        if (ts.memoryType[i].statistics.blockBytes)
+            n += snprintf(types + n, sizeof types - n, " %u %.0f/%.0f", i,
+                          ts.memoryType[i].statistics.allocationBytes / 1048576.0,
+                          ts.memoryType[i].statistics.blockBytes / 1048576.0);
     // 23c: priv = PrivateUsage (what the OS considers privately reserved, not only the working
     // set); heap/phys = guest heap and physical: if they grow for no reason it is the game leaking.
     LOG("[mem] t=%.0f rss %.2f priv %.2f GB | vma %.2f GB in %d allocs | heaps %.2f/%.2f GB | "
-        "tex %d (%.2f GB) vtx %.2f GB spv %.1f MB progs %d | guest heap %.2f GB phys %.2f GB\n",
+        "tex %d (%.2f GB) vtx %.2f GB spv %.1f MB progs %d | guest heap %.2f GB phys %.2f GB | "
+        "progs_total %d pipes %d | ring %.0f MB (peak %.0f) | shadows %.1f MB (replaced %.1f) | "
+        "types used/blocks MB:%s\n",
         now, rss / 1073741824.0, pmc.PrivateUsage / 1073741824.0,
         ts.total.statistics.allocationBytes / 1073741824.0,
         ts.total.statistics.allocationCount, used / 1073741824.0, budget / 1073741824.0,
         atomic_load(&g_tex_imgs), atomic_load(&g_tex_bytes) / 1073741824.0, vc_bytes / 1073741824.0,
         spv / 1048576.0, progs_ready, kernel_heap_size() / 1073741824.0,
-        kernel_phys_mapped() / 1073741824.0);
+        kernel_phys_mapped() / 1073741824.0, progs_total, pipes, ring / 1048576.0, ring_peak / 1048576.0,
+        (shadows + shadows_replaced) / 1048576.0, shadows_replaced / 1048576.0, types);
 }
 
 // ==================================================== [mmap] fix 25-D ====================
