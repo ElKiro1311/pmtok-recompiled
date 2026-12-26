@@ -1,3 +1,18 @@
+0.12.2-alpha - LOS AJUSTES GUARDADOS CON FIN DE LÍNEA DE WINDOWS SE LEEN BIEN Y UNA LÍNEA EN BLANCO YA NO DEJA EL JUEGO MUDO.
+- ARREGLADO: si pmtok-recomp.ini tenía fines de línea de Windows (un archivo creado con el Bloc de notas los tiene), o un
+  espacio al final de una línea, se perdían las opciones escritas con palabras: el idioma del juego y el de los menús
+  (salía el automático), el reescalado y el suavizado, los controles de movimiento, los iconos de los botones y los
+  botones y teclas que hubieras cambiado. Ahora se leen como están escritas.
+- ARREGLADO: una línea sin valor, como «volume =», toma ahora el valor de serie. Antes podía dejar el juego mudo; lo
+  mismo pasaba con la reverberación, el sonido de los vídeos y la pantalla completa.
+- CIFRAS MEDIDAS: los avisos de la pantalla de inicio dicen el sitio libre que de verdad hace falta (unos 8 GB donde está
+  el programa, unos 15 GB si tu copia del juego está en otro disco; antes pedían 12 o 13), y RecompLauncher anuncia que
+  preparar el juego lleva de 10 a 30 minutos en un PC reciente de 8 núcleos (antes decía unos 5). El aviso de elegir la
+  carpeta con exefs y romfs sale ya en español. La página del proyecto cuenta lo medido en sesiones largas: la memoria
+  sube a escalones hasta unos 7,3 GB, con picos de unos 10,8 GB.
+- EL REGISTRO CUENTA MÁS DE LA MEMORIA: la línea [mem] de pmtok-recomp.log dice además cuánto ocupan los programas de la
+  tarjeta, el anillo, las sombras y los bloques de memoria. Ayuda si avisas de un problema de memoria.
+
 0.12.1-alpha - SE INSTALA CON RECOMPLAUNCHER, EL JUEGO SALE EN EL IDIOMA DE TU WINDOWS Y LA PREPARACIÓN AGUANTA UN CORTE.
 - EL JUEGO ARRANCA EN EL IDIOMA DE TU WINDOWS: con el idioma del juego en «Automático» (como viene), toma el primer idioma de la
   lista de Windows para el que el juego tenga textos, con su variante regional (chino: simplificado o tradicional según

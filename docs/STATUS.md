@@ -1,3 +1,17 @@
+## 2026-12-26 - 0.12.2-alpha: settings files with Windows line endings, and keys with no value
+
+- **Trailing blanks come off every value** (`runtime/settings.c`): Windows opens the file in binary mode, so a CRLF
+  `pmtok-recomp.ini` left `\r` in the value and every setting written as a word fell back to its default (`language`,
+  `ui_lang`, `upscaler`, `antialias`, `gyro`, `prompts`, rebound buttons and keys).
+- **`key =` with no value keeps the default** for `volume`, `reverb`, `movie_audio` and `fullscreen`. Before, the
+  value buffer was not initialised, so the line took what an earlier line had left there.
+- **Package**: same generator, zig, DLLs and license texts as 0.12.1 (identical sha256). Only `pmtok-recomp.exe`,
+  `recomplauncher.json` (the setup time in its label), `LICENSES.txt` (the version) and `pmtok-recomp.dll.a` (member
+  names carry the version) differ. `GAMELIB_ID` is still `f80028d8ef16fe08`: updating does not rebuild the game code.
+- **Known, there since 0.12.1, not fixed**: `rt_prepare_mode()` (`runtime/paths.c`) misses `--prepare` when the
+  argument itself arrives in quotes. The step's progress then goes to `{data}/pmtok-recomp.log` instead of the pipe.
+  A launcher that quotes only the arguments that need it, as Rust's standard library does, is not affected.
+
 ## 2026-12-24 - 0.12.1-alpha: RecompLauncher, the Windows language, and threads that take turns
 
 - **`--prepare [--game=<folder>]`** and **`--play <folder>`** (`runtime/main.c`): the Launcher's setup step and start.

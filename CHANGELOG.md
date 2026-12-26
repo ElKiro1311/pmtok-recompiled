@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.12.2-alpha] - 2026-12-26
+
+**Settings saved with Windows line endings keep their values, and a blank line no longer mutes the game**
+
+- **Fixed: a `pmtok-recomp.ini` with Windows line endings** (a file made in Notepad has them), or with a trailing space,
+  lost the settings written as words: the game's and the menu's language (it fell back to Auto), upscaling and
+  anti-aliasing, motion controls, button icons and any rebound buttons and keys. They are now read as written.
+- **Fixed: a line with no value**, such as `volume =`, now takes the default. Before, it could leave the game mute; the
+  same went for reverb, the videos' sound and fullscreen.
+- **Measured figures**: the start screen's error messages give the free space setup really needs (about 8 GB where the
+  program is, about 15 GB if your game copy is on another drive; they used to ask for 12 or 13 GB), and RecompLauncher
+  now says setup takes 10 to 30 minutes on a recent 8-core PC (it said about 5). The project page reports what long
+  sessions measured: memory rises in steps to about 7.3 GB, with peaks around 10.8 GB.
+- **The log says more about memory**: the `[mem]` line of `pmtok-recomp.log` now also shows what the graphics programs,
+  the ring buffer, the shadow copies and the memory blocks take. Useful when reporting a memory problem.
+
 ## [0.12.1-alpha] - 2026-12-24
 
 **Installs from RecompLauncher, the game in your Windows language, and a setup step that survives a cancel**
