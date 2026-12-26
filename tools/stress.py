@@ -23,9 +23,11 @@ MEM = os.path.join(OUT, "mem.tsv")
 # (maps that need a partner or a story state the saved game doesn't have: they crash on the console too.
 # W6C2_GrowRoom: its script (From_MainHall) dereferences a null in the SDK's script heap from an early save -
 # 3/3 with the executable of 0.11.5 as well, same exception c0000005 at 0x30 and same guest lr, so it is the map
-# and not the runtime)
+# and not the runtime.
+# W6C2_MainHall crashes from an early save in the same way (c0000005 at 0x30, f_7000391700); it has not
+# been tested on the console or with 0.11.5)
 BAD = re.compile(r"W1G1_BattleLab|W1G1_SearchKnp|W2G1_MomijiMountain|W3G3_SuiteRoom|W2C5_|W2C2_PuzzleHard|"
-                 r"W2C4_HangingScroll|W3C3_EntranceWay|W3C4_Disco|W6C2_GrowRoom")
+                 r"W2C4_HangingScroll|W3C3_EntranceWay|W3C4_Disco|W6C2_GrowRoom|W6C2_MainHall")
 
 
 def pin(pid, n, first):

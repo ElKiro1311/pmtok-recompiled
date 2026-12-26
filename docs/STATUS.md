@@ -124,8 +124,8 @@
   `f_7000391700+177`, same sp and lr in both builds — the map or the save, like W6C2_GrowRoom, and the reason both runs
   restart there (the 13-14 jumps after it belong to a second process and are out of the table: 4,485 MB at its first
   map, 5,029 / 5,306 at its last).
-- **Next**: a longer run or a full map tour to see the ceiling the content puts on it, and W6C2_MainHall as a candidate
-  for `BAD` after a third crash.
+- **Next**: a longer run or a full map tour to see the ceiling the content puts on it. W6C2_MainHall is now in
+  `BAD`: the third crash came in the later 20-minute memory measurement, jump 113.
 
 ## 2026-11-30 - Rows 2-10: the three fixes of the review, re-tested on the final executable
 
