@@ -146,13 +146,21 @@ void settings_load(void) {
     bool tip_key = false, aspect_key = false;
     while (fgets(line, sizeof line, f)) {
         char key[64];
-        char val[128];
+        char val[128] = "";  // ("key =" with no value: sscanf returns 1 and never writes val)
         if (sscanf(line, " %63[^= ] = %127[^\n]", key, val) < 1) continue;
+        // Trailing whitespace off the value: Windows reads this file in binary mode (_fmode, plat_init), so a CRLF
+        // ini (Notepad) leaves the '\r' in val, and a trailing space/tab does the same on every OS; the string
+        // comparisons below would then miss ("es\r" != "es") and fall back to the defaults.
+        for (size_t n = strlen(val); n && (val[n - 1] == ' ' || val[n - 1] == '\t' || val[n - 1] == '\r' ||
+                                          val[n - 1] == '\n'); n--)
+            val[n - 1] = 0;
         if (!strcmp(key, "aspect")) g_settings.aspect = ASPECT_ORIGINAL;
-        else if (!strcmp(key, "fullscreen")) g_settings.fullscreen = atoi(val) != 0;
-        else if (!strcmp(key, "volume")) g_settings.volume = (float)atof(val);
-        else if (!strcmp(key, "reverb")) g_settings.reverb = atoi(val) != 0;
-        else if (!strcmp(key, "movie_audio")) g_settings.movie_audio = atoi(val) != 0;
+        // (no value ("key ="): fall back to the default, not atoi("") == 0, which
+        //  would mute the game (volume) and switch reverb/movie audio/fullscreen off)
+        else if (!strcmp(key, "fullscreen")) g_settings.fullscreen = *val ? atoi(val) != 0 : true;
+        else if (!strcmp(key, "volume")) g_settings.volume = *val ? (float)atof(val) : 1.0f;
+        else if (!strcmp(key, "reverb")) g_settings.reverb = *val ? atoi(val) != 0 : true;
+        else if (!strcmp(key, "movie_audio")) g_settings.movie_audio = *val ? atoi(val) != 0 : true;
         else if (!strcmp(key, "show_fps")) g_settings.show_fps = atoi(val) != 0;
         else if (!strcmp(key, "resolution")) g_settings.res_mode = 1;  // (always the console's own 1080 lines: see above)
         else if (!strcmp(key, "upscaler")) g_settings.upscaler = !strcmp(val, "bilinear") ? UPSCALE_BILINEAR : UPSCALE_SHARP;  // (metalfx / fsr1: this OS's)
