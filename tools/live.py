@@ -96,6 +96,34 @@ def game_pids():
     return set(game_procs())
 
 
+def last_pid(procs):
+    """The last process of a chain from game_procs(): the one that is nobody's parent
+    (the newest by pid if several chains are loose)."""
+    parents = set(procs.values())
+    ends = [p for p in procs if p not in parents]
+    return max(ends) if ends else max(procs)
+
+
+def game_pid(root, exe_dir=None, wait=0):
+    """The pid that really is the game started as `root` in `exe_dir` (this folder by default):
+    the last process of its re-exec chain (real_pid), chosen the same way as start() does.
+    If the chain's start is already gone but the folder still has processes (an older exe that
+    re-execs and exits), the last one of the folder: callers only start when it has none.
+    Looks at the process list for up to `wait` seconds (0: just now); gives up early if nothing
+    of the chain is alive. None: nothing of it is left.
+    """
+    folder = (exe_dir or EXE_DIR).lower()
+    end = time.time() + max(0.0, wait)
+    while True:
+        procs = game_procs(folder)
+        pid = real_pid(root, procs)
+        if pid is None and procs:
+            pid = last_pid(procs)
+        if pid is None or time.time() >= end:
+            return pid
+        time.sleep(0.2)
+
+
 def my_pid():
     """PID of the game of the saved start (the one to measure, pin or attach to)."""
     try:

@@ -24,24 +24,9 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
-def game_pids():
-    """PIDs of every live pmtok-recomp.exe (tasklist, no dependencies)."""
-    try:
-        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq pmtok-recomp.exe", "/FO", "CSV", "/NH"],
-                             capture_output=True, text=True, timeout=15).stdout
-    except Exception:
-        return set()
-    pids = set()
-    for line in out.splitlines():
-        parts = line.split('","')
-        if len(parts) >= 2 and parts[0].strip('"').lower() == "pmtok-recomp.exe":
-            try:
-                pids.add(int(parts[1]))
-            except ValueError:
-                pass
-    return pids
+EXE_DIR = os.path.join(ROOT, "build")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import live  # noqa: E402  (who really is the game: plat_exec's re-exec chain)
 
 
 def shot_stats(path):
@@ -92,26 +77,20 @@ def main():
         k, _, v = kv.partition("=")
         env[k] = v
 
-    before = game_pids()
     t0 = time.time()
     with open(log_path, "wb") as lf:
         p = subprocess.Popen([os.path.join(ROOT, "build", "pmtok-recomp.exe"), "extracted"],
                              cwd=ROOT, stdout=lf, stderr=subprocess.STDOUT, env=env)
 
-    # follow the real PID: on a re-exec our child dies and a new one with the same name is left
-    pid, adopted = p.pid, False
-    early_death = False
+    # follow the real PID: on a re-exec the first one waits for the new one (plat_exec)
+    pid, early_death = p.pid, False
     deadline = t0 + a.segundos
     while time.time() < deadline:
         time.sleep(1.0)
-        if not adopted and p.poll() is not None:
-            extra = [x for x in game_pids() if x not in before and x != p.pid]
-            if extra:
-                pid, adopted = sorted(extra)[0], True  # plat_exec's re-exec
-                continue
-            early_death = True
-            break
-        if adopted and pid not in game_pids():
+        real = live.game_pid(p.pid, EXE_DIR)
+        if real is not None:
+            pid = real
+        elif p.poll() is not None:
             early_death = True
             break
     else:
@@ -120,6 +99,7 @@ def main():
             subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=20)
         except Exception:
             pass
+    adopted = pid != p.pid
     try:
         p.wait(timeout=10)
     except Exception:

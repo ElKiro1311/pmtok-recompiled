@@ -8,30 +8,14 @@
 import os, subprocess, sys, time, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import live  # noqa: E402  (who really is the game: plat_exec's re-exec chain)
 EXE = os.path.abspath(os.path.join(ROOT, "build", "pmtok-recomp.exe"))
+EXE_DIR = os.path.dirname(EXE)
 EXE_ROOT = os.path.dirname(os.path.dirname(EXE))
 REG = os.path.join(ROOT, "build", "reg")
 LOG = os.path.join(ROOT, "build", "goteo.log")
 PIDF = os.path.join(REG, "pid.txt")
-
-def game_pids():
-    out = subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         "Get-Process pmtok-recomp -ErrorAction SilentlyContinue | "
-         "ForEach-Object { \"$($_.Id)|$($_.Path)\" }"],
-        capture_output=True, text=True, timeout=20).stdout
-    pids = []
-    for l in out.splitlines():
-        pid, sep, path = l.partition("|")
-        if not sep:
-            continue
-        try:
-            pid = int(pid.strip())
-        except ValueError:
-            continue
-        if path and os.path.dirname(path).lower() == os.path.dirname(EXE).lower():
-            pids.append(pid)
-    return sorted(pids)
 
 def read_done():
     try:
@@ -82,7 +66,7 @@ def tasa(pts):
 
 def stop():
     for _ in range(3):
-        running = game_pids()
+        running = sorted(live.game_procs(EXE_DIR))
         if not running:
             break
         for pid in running:
@@ -96,7 +80,7 @@ def stop():
 def main():
     tramo = int(sys.argv[1]) if len(sys.argv) > 1 else 240
     os.makedirs(REG, exist_ok=True)
-    running = game_pids()
+    running = sorted(live.game_procs(EXE_DIR))
     if running:
         print(f"ERROR: an pmtok-recomp.exe from this folder is already running (pids {running}); not opening another")
         return 1
@@ -114,23 +98,13 @@ def main():
         "EOWRECOMP_LIVE": REG, "EOWRECOMP_LIVE_SEG": "0", "EOWRECOMP_MEMMAP": "60",
     })
     try:
-        before = game_pids()
         with open(LOG, "wb") as lf:
             p = subprocess.Popen([EXE, "extracted"], cwd=EXE_ROOT,
                                  stdout=lf, stderr=subprocess.STDOUT, env=env)
-        pid, adopted = p.pid, False
-        deadline = time.time() + 40
-        while time.time() < deadline:
-            time.sleep(1.0)
-            if not adopted and p.poll() is not None:
-                extra = [x for x in game_pids() if x not in before and x != p.pid]
-                if extra:
-                    pid, adopted = sorted(extra)[0], True
-                    break
-                print("the game died early; check build/goteo.log")
-                return 1
-            if adopted and pid in game_pids():
-                break
+        pid = live.game_pid(p.pid, EXE_DIR, wait=40)
+        if pid is None:
+            print("the game died early; check build/goteo.log")
+            return 1
         with open(PIDF, "w") as f:
             f.write(str(pid))
 

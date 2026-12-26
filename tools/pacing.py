@@ -15,28 +15,10 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import live  # noqa: E402  (send_one, order protocol %04d.txt / done.txt)
 
 EXE = os.path.abspath(os.environ.get("EOWRECOMP_EXE", os.path.join(ROOT, "build", "pmtok-recomp.exe")))
+EXE_DIR = os.path.dirname(EXE)
 EXE_ROOT = ROOT  # (the exe may be in build_dev: the game folder is always the project's)
 LOG = os.path.join(ROOT, "build", "ritmo.log")
 RUTA = os.path.join(ROOT, "docs", "RUTA_M6.md")
-
-def game_pids():
-    out = subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         "Get-Process pmtok-recomp -ErrorAction SilentlyContinue | "
-         "ForEach-Object { \"$($_.Id)|$($_.Path)\" }"],
-        capture_output=True, text=True, timeout=20).stdout
-    pids = []
-    for l in out.splitlines():
-        pid, sep, path = l.partition("|")
-        if not sep:
-            continue
-        try:
-            pid = int(pid.strip())
-        except ValueError:
-            continue
-        if path and os.path.dirname(path).lower() == os.path.dirname(EXE).lower():
-            pids.append(pid)
-    return sorted(pids)
 
 def secciones_ruta():
     """{number: [order, …]} with the first backticked text of each list line."""
@@ -91,9 +73,9 @@ def vk_stats(desde_t):
 
 def main():
     tramo = int(sys.argv[1]) if len(sys.argv) > 1 else 60
-    pids = game_pids()
+    pids = sorted(live.game_procs(EXE_DIR))
     if pids:
-        print(f"ERROR: an pmtok-recomp.exe from this folder is already running (pids {running}); not opening another")
+        print(f"ERROR: an pmtok-recomp.exe from this folder is already running (pids {pids}); not opening another")
         return 1
     for name in os.listdir(live.LIVE):  # orders from old sessions: out (they would desync send_one)
         if name.endswith((".txt", ".tmp")):
@@ -124,23 +106,13 @@ def main():
     env["EOWRECOMP_DATA_ROOT"] = datos
     ok = False
     try:
-        before = game_pids()
         with open(LOG, "wb") as lf:
             p = subprocess.Popen([EXE, "extracted"], cwd=EXE_ROOT,
                                  stdout=lf, stderr=subprocess.STDOUT, env=env)
-        pid, adopted = p.pid, False
-        deadline = time.time() + 40
-        while time.time() < deadline:
-            time.sleep(1.0)
-            if not adopted and p.poll() is not None:
-                extra = [x for x in game_pids() if x not in before and x != p.pid]
-                if extra:
-                    pid, adopted = sorted(extra)[0], True
-                    break
-                print("the game died early; check build/ritmo.log")
-                return 1
-            if adopted and pid in game_pids():
-                break
+        pid = live.game_pid(p.pid, EXE_DIR, wait=40)
+        if pid is None:
+            print("the game died early; check build/ritmo.log")
+            return 1
         print("title -> intro kart -> section 2 (panoramic view)...", flush=True)
         sec = secciones_ruta()
         for n in [int(x) for x in os.environ.get("RITMO_SECC", "1").split(",")]:  # 1 = reaching Toad Town (the heavy one)
@@ -157,7 +129,7 @@ def main():
         desde_t = ts[-1] if ts else 0.0
         if os.environ.get("RITMO_MUESTREO"):  # sampling profile during the stretch (tools/sampler.py)
             subprocess.run([sys.executable, os.path.join(ROOT, "tools", "sampler.py"), "20", "3"],
-                           env=dict(os.environ, MUESTREO_PID=str(sorted(game_pids())[0])))
+                           env=dict(os.environ, MUESTREO_PID=str(pid)))
         time.sleep(tramo)
         fps, peor, pct36, nt, prof, draws = vk_stats(desde_t)
         if not nt:
@@ -176,7 +148,7 @@ def main():
         return 0
     finally:
         for _ in range(3):
-            running = game_pids()
+            running = sorted(live.game_procs(EXE_DIR))
             if not running:
                 break
             for q in running:

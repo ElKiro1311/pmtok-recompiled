@@ -51,6 +51,41 @@ def main():
         with open(live.PIDF, "w") as f:
             f.write(str(p.pid))
         check("my_pid()", live.my_pid(), game)
+        # the shared picker used by tools/try_run.py, leak.py, pacing.py and memcmp.py
+        pick = getattr(live, "game_pid", None)
+        check("shared game_pid() exists", callable(pick), True)
+        if callable(pick):
+            check("game_pid() picks the second process", pick(p.pid, os.path.dirname(exe)), game)
+            check("game_pid() is not the first process", pick(p.pid, os.path.dirname(exe)) != p.pid, True)
+            check("game_pid() of another folder", pick(p.pid, os.path.join(folder, "nowhere")), None)
+            # an older exe re-execs and exits: the start is gone but the folder still has its chain
+            check("game_pid() with the start gone measures the last", pick(999999, os.path.dirname(exe)), game)
+        # the chain forms a moment after the start: without waiting for it, the first process is picked
+        delay_dir = os.path.join(folder, "delayed")
+        os.makedirs(delay_dir)
+        exe2 = os.path.join(delay_dir, "pmtok-recomp.exe")
+        shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "cmd.exe"), exe2)
+        p2 = subprocess.Popen('"%s" /d /s /c "ping -n 4 127.0.0.1 >nul & "%s" /d /c pause"' % (exe2, exe2),
+                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              creationflags=0x08000000)  # no window
+        try:
+            if callable(pick):
+                got = pick(p2.pid, delay_dir, wait=5)
+                end = time.time() + 10
+                while len(live.game_procs(delay_dir)) < 2 and time.time() < end:
+                    time.sleep(0.05)
+                procs2 = live.game_procs(delay_dir)
+                want2 = live.real_pid(p2.pid, procs2)
+                check("delayed chain: game_pid() waits for the chain", got, want2)
+                check("delayed chain: it really formed later", want2 is not None and want2 != p2.pid, True)
+        finally:
+            try:
+                p2.stdin.write(b"\r\n")
+                p2.stdin.close()
+                p2.wait(20)
+            except Exception:
+                for pid in live.game_procs(delay_dir):
+                    subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
     finally:
         try:
             p.stdin.write(b"\r\n")
@@ -61,6 +96,9 @@ def main():
                 subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True)
     time.sleep(0.5)
     check("nothing left", live.game_procs(), {})
+    if callable(getattr(live, "game_pid", None)):
+        check("game_pid() of nothing alive", live.game_pid(999999, os.path.dirname(exe)), None)
+        check("game_pid() of the delayed folder with nothing left", live.game_pid(999999, delay_dir), None)
     shutil.rmtree(folder, ignore_errors=True)
     for f in fails:
         print("FAIL " + f)

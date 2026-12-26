@@ -6,26 +6,9 @@
 import os, subprocess, sys, time, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import live  # noqa: E402  (who really is the game: plat_exec's re-exec chain)
 LIVE_DIR = os.path.join(ROOT, "build", "live")
-
-def game_pids(folder):
-    """pmtok-recomp PIDs of a folder (Get-Process id|path), like regression.py."""
-    out = subprocess.run(
-        ["powershell", "-NoProfile", "-Command",
-         "Get-Process pmtok-recomp -ErrorAction SilentlyContinue | "
-         "ForEach-Object { \"$($_.Id)|$($_.Path)\" }"],
-        capture_output=True, text=True, timeout=20).stdout
-    pids = []
-    for l in out.splitlines():
-        pid, sep, path = l.partition("|")
-        if sep:
-            try:
-                pid = int(pid.strip())
-            except ValueError:
-                continue
-            if os.path.dirname(os.path.abspath(path.strip())).lower() == folder.lower():
-                pids.append(pid)
-    return sorted(pids)
 
 def priv_bytes(pid):
     """PrivateUsage (private memory of the process, not working set) in bytes."""
@@ -60,7 +43,7 @@ def serie(pid, segundos, etiqueta):
     vals = []
     t0 = time.time()
     while time.time() - t0 < segundos:
-        if pid not in game_pids(FOLDER):
+        if pid not in live.game_procs(FOLDER):
             print(f"  !! process {pid} died")
             break
         vals.append((time.time() - t0, priv_bytes(pid)))
@@ -80,11 +63,11 @@ def main():
     seg_tit = int(sys.argv[2]) if len(sys.argv) > 2 else 180
     seg_toad = int(sys.argv[3]) if len(sys.argv) > 3 else 180
     os.makedirs(LIVE_DIR, exist_ok=True)
-    running = game_pids(FOLDER)
+    running = sorted(live.game_procs(FOLDER))
     if running:  # fix 23c: NEVER two games at once
         print(f"ERROR: a game from that folder is already running (pids {running})")
         return 1
-    otros = game_pids(os.path.join(ROOT, "build"))
+    otros = sorted(live.game_procs(os.path.join(ROOT, "build")))
     if otros:  # another game from THIS repo: out
         print(f"ERROR: another pmtok-recomp from this repo is already running (pids {otros})")
         return 1
@@ -99,34 +82,49 @@ def main():
     env.update({"EOWRECOMP_NO_LAUNCHER": "1", "EOWRECOMP_HIDDEN": "1", "EOWRECOMP_NO_AUDIO": "1",
                 "EOWRECOMP_LIVE": LIVE_DIR, "EOWRECOMP_LIVE_SEG": "0"})
     log = open(os.path.join(ROOT, "build", "memcmp.log"), "ab")
-    p = subprocess.Popen([EXE, "extracted"], cwd=os.path.dirname(os.path.dirname(EXE)),
-                         stdout=log, stderr=subprocess.STDOUT, env=env)
-    time.sleep(35)
-    running = game_pids(FOLDER)
-    if not running:
-        print("the game died early; check build/memcmp.log")
-        p.poll()
-        return 1
-    pid = running[0]
-    print(f"== {EXE}")
-    print(f"pid {pid}; title {seg_tit} s:")
-    serie(pid, seg_tit, "title")
-    print(f"Toad Town {seg_toad} s (skipping the intro dialogues):")
-    for c in ["B A 300", "W 2500"] * 10:
-        if not manda(c):
-            print("  !! no reply to the orders")
-            break
-    for c in ["S 0 100 2000", "W 600", "B A 300", "W 2000", "S 0 100 2000", "W 600",
-              "S 0 100 2000", "W 600", "B A 300", "W 2000"]:
-        manda(c, 10)
-    time.sleep(6)
-    if pid in game_pids(FOLDER):
-        serie(pid, seg_toad, "toad")
-    running = game_pids(FOLDER)  # fix 23c: final sweep, nothing from this folder is left
-    for extra in running:
-        subprocess.run(["taskkill", "/PID", str(extra), "/F"], capture_output=True)
-    print(f"fin; cerrados {running}")
-    return 0
+    p = None
+    try:
+        p = subprocess.Popen([EXE, "extracted"], cwd=os.path.dirname(os.path.dirname(EXE)),
+                             stdout=log, stderr=subprocess.STDOUT, env=env)
+        time.sleep(35)
+        pid = live.game_pid(p.pid, FOLDER)
+        if pid is None:
+            print("the game died early; check build/memcmp.log")
+            p.poll()
+            return 1
+        print(f"== {EXE}")
+        print(f"pid {pid}; title {seg_tit} s:")
+        serie(pid, seg_tit, "title")
+        print(f"Toad Town {seg_toad} s (skipping the intro dialogues):")
+        for c in ["B A 300", "W 2500"] * 10:
+            if not manda(c):
+                print("  !! no reply to the orders")
+                break
+        for c in ["S 0 100 2000", "W 600", "B A 300", "W 2000", "S 0 100 2000", "W 600",
+                  "S 0 100 2000", "W 600", "B A 300", "W 2000"]:
+            manda(c, 10)
+        time.sleep(6)
+        if pid in live.game_procs(FOLDER):
+            serie(pid, seg_toad, "toad")
+        return 0
+    finally:
+        # fix 23c: on EVERY exit (errors too) nothing from this folder is left alive
+        cerrados = []
+        if p is not None:
+            for _ in range(3):
+                running = sorted(live.game_procs(FOLDER))
+                if not running:
+                    break
+                for extra in running:
+                    subprocess.run(["taskkill", "/PID", str(extra), "/F"], capture_output=True, timeout=20)
+                    cerrados.append(extra)
+                time.sleep(1.0)
+        try:
+            log.close()
+        except OSError:
+            pass
+        if p is not None:
+            print(f"fin; cerrados {sorted(set(cerrados))}")
 
 if __name__ == "__main__":
     sys.exit(main())
